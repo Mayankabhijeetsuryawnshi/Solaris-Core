@@ -279,22 +279,6 @@ export default function LandingPage({
         </motion.div>
       </div>
 
-      <section aria-labelledby="visitor-guide" className="relative z-10 my-12 w-full max-w-4xl rounded-2xl border border-slate-700 bg-slate-950 p-5 text-left sm:p-8">
-        <h2 id="visitor-guide" className="text-xl font-semibold text-white">What you can do in Solaris</h2>
-        <p className="mt-2 text-sm text-slate-300">
-          Launch the workspace, select one or more chatbots under Query Targets, and send a prompt. Responses stream into separate cards so you can compare them, copy a reply, or retry an individual model.
-        </p>
-        <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div><dt className="font-semibold text-white">Consensus</dt><dd className="text-sm text-slate-300">Compare several answers or ask the workspace to synthesize them.</dd></div>
-          <div><dt className="font-semibold text-white">Code</dt><dd className="text-sm text-slate-300">Compare approaches to programming questions and review the proposed solutions.</dd></div>
-          <div><dt className="font-semibold text-white">Simulation</dt><dd className="text-sm text-slate-300">Explore interactive physics visuals and adjust their settings.</dd></div>
-          <div><dt className="font-semibold text-white">Galaxy and Monochrome</dt><dd className="text-sm text-slate-300">Switch between visual styles while keeping the same conversation. Monochrome includes an independent dark mode.</dd></div>
-        </dl>
-        <p className="mt-5 text-sm text-slate-300">
-          Public chat works without signing in. Image, document, and session sync tools require additional backend setup.
-        </p>
-      </section>
-
       {/* Footer System Credits */}
       <div className="relative z-10 text-center">
         <p className="text-[9px] font-mono text-zinc-650 tracking-[0.18em] uppercase">
