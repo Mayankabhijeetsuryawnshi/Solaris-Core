@@ -91,3 +91,18 @@
 
 .utility-scrim,.utility-drawer,.utility-docked {top:52px;}
 .utility-drawer,.utility-docked {height:calc(100dvh - 52px);}
+
+
+.mono-dark {background:#090909;color:#f0f0f0;}
+.mono.mono-dark > div:not(.utility-panel) {background:#090909!important;color:#f0f0f0!important;}
+.mono.mono-dark :is([class*="bg-"],[style*="background"]):not(canvas):not(.utility-panel,.utility-panel *,.utility-scrim) {
+  background-color:#151515!important;
+}
+.mono.mono-dark :is([class*="text-"],[style*="color"],.glass-panel,.glass-panel-subtle):not(.utility-panel,.utility-panel *) {
+  color:#ededed!important;
+}
+.mono.mono-dark :is(input,textarea,select,button):not(.utility-panel *) {color:#ededed!important;}
+.mono.mono-dark :is(input,textarea)::placeholder {color:#b5b5b5!important;}
+.mono.mono-dark :focus-visible {outline-color:#eee!important;}
+#solaris-root-wrapper:has(.mono-dark) .ink-mono {mix-blend-mode:screen;}
+#solaris-root-wrapper:has(.mono-dark) .ink-mono i {background:#aaa;border-color:#aaa;}

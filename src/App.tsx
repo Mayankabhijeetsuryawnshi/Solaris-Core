@@ -312,6 +312,15 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mode]);
 
+  const [monoTheme, setMonoTheme] = useState<"light" | "dark">(() =>
+    stored("solaris.monochromeTheme") === "dark" ? "dark" : "light"
+  );
+  useEffect(() => {
+    try { localStorage.setItem("solaris.monochromeTheme", monoTheme); } catch {}
+  }, [monoTheme]);
+  const activeTheme = mode === "monochrome" ? monoTheme : theme;
+  const setActiveTheme = mode === "monochrome" ? setMonoTheme : setTheme;
+
   const accent = physicsModeActive ? "simulation" : isCodeModeActive ? "code" : "consensus";
   const trailColor = {consensus: "#009b73", code: "#9244ed", simulation: "#008cb8"}[accent];
 
@@ -320,11 +329,11 @@ export default function App() {
       <div 
         id="solaris-root-wrapper" data-mode-accent={accent} 
         className={`w-full h-full min-h-screen transition-colors duration-300 ${
-          theme === "light" ? "bg-slate-50 text-slate-900" : "bg-[#040815] text-slate-100"
+          activeTheme === "light" ? "bg-slate-50 text-slate-900" : "bg-[#040815] text-slate-100"
         }`}
       >
-        <nav className={mode === "monochrome" ? "mode-bar work" : "mode-bar"} aria-label="Workspace mode">
-          <span>Solaris</span><div role="group" aria-label="Choose workspace">
+        <nav className={mode === "monochrome" && monoTheme === "light" ? "mode-bar work" : "mode-bar"} aria-label="Workspace mode">
+          <span>Solaris</span>{mode === "monochrome" && <button type="button" aria-pressed={monoTheme === "dark"} onClick={() => setMonoTheme(monoTheme === "dark" ? "light" : "dark")}>Dark mode</button>}<div role="group" aria-label="Choose workspace">
             {(["galaxy","monochrome"] as const).map(option =>
               <button key={option} aria-pressed={mode === option} onClick={() => changeMode(option)}>
                 {option === "galaxy" ? "Galaxy" : "Monochrome"}
@@ -333,7 +342,7 @@ export default function App() {
         </nav>
         <InkCanvas monochrome={mode === "monochrome"} trailColor={trailColor} />
         <MonochromeContext.Provider value={mode === "monochrome"}>
-        <div className={mode === "monochrome" ? "mode-surface mono" : "mode-surface"}>
+        <div className={mode === "monochrome" ? `mode-surface mono ${monoTheme === "dark" ? "mono-dark" : ""}` : "mode-surface"}>
         <Suspense fallback={<p role="status" className="p-6">Opening Galaxy…</p>}>
         {!isLaunched ? (
           <LandingPage
@@ -351,8 +360,8 @@ export default function App() {
             }}
             userPasscode={userPasscode}
             setUserPasscode={setUserPasscode}
-            theme={theme}
-            setTheme={setTheme}
+            theme={activeTheme}
+            setTheme={setActiveTheme}
           />
         ) : (
           <Workspace
@@ -364,8 +373,8 @@ export default function App() {
             setPhysicsModeActive={setPhysicsModeActive}
             userPasscode={userPasscode}
             setUserPasscode={setUserPasscode}
-            theme={theme}
-            setTheme={setTheme}
+            theme={activeTheme}
+            setTheme={setActiveTheme}
           />
         )}
         <CommandPalette isOpen={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} />

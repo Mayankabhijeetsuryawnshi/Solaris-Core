@@ -14,7 +14,6 @@ import { QwenImageProvider } from "./src/lib/providers/imageProvider";
 import { CosmosVideoProvider } from "./src/lib/providers/videoProvider";
 import { NVIDIA_MODELS, TASK_ROUTING_TABLE } from "./src/lib/providers/aiProvider";
 import { classifyAndRouteQuery, SOLARIS_MODELS } from "./src/utils/modelRouter";
-import { ASTRA_VOICE_INTENT_SYSTEM_PROMPT } from "./solaris-core/astra/charter";
 
 
 
@@ -1571,81 +1570,6 @@ async function startServer() {
     res.json({ success: true, jobs });
   });
 
-  // 5. Astra Voice Intent & Spoken Summarization Endpoint (Nemotron Omni)
-  app.post("/api/voice/intent", async (req, res) => {
-    const { text, context } = req.body;
-    if (!text) {
-      res.status(400).json({ error: "Voice transcription text is required" });
-      return;
-    }
-    const requestNvidiaKey = NVIDIA_API_KEY;
-
-    try {
-      const voiceSystemPrompt = ASTRA_VOICE_INTENT_SYSTEM_PROMPT;
-
-      let resultText = "";
-      try {
-        const response = await nvidiaProvider.generate({
-          model: NVIDIA_MODELS.VOICE_INTELLIGENCE,
-          messages: [
-            { role: "system", content: voiceSystemPrompt },
-            { role: "user", content: `User Voice Input: "${text}"\nCurrent Context: ${JSON.stringify(context || {})}` }
-          ],
-          temperature: 0.3,
-          maxTokens: 3500
-        });
-        resultText = response.text;
-      } catch (voiceErr: any) {
-        // Fallback to Gemini if NVIDIA voice model is unreachable
-        const requestGeminiKey = (req.headers["x-gemini-key"] as string) || GEMINI_API_KEY;
-        const ai = getGenAI(requestGeminiKey);
-        const geminiRes = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
-          contents: `${voiceSystemPrompt}\n\nUser Voice Input: "${text}"\nCurrent Context: ${JSON.stringify(context || {})}`
-        });
-        resultText = geminiRes.text || "";
-      }
-
-      // Clean markdown code blocks if present
-      const cleanJson = resultText.replace(/\`\`\`json\n?|\n?\`\`\`/gi, "").trim();
-      let parsed: any;
-      try {
-        parsed = JSON.parse(cleanJson);
-      } catch (parseErr) {
-        parsed = {
-          depthLevel: "LEVEL_1_SHORT",
-          spokenResponse: resultText.slice(0, 200),
-          fullResponse: resultText,
-          targetAgent: "sol",
-          action: "chat",
-          parameters: { query: text }
-        };
-      }
-
-      // Ensure fullResponse is always populated
-      if (!parsed.fullResponse && parsed.spokenResponse) {
-        parsed.fullResponse = parsed.spokenResponse;
-      }
-
-      res.json({ success: true, ...parsed });
-    } catch (err: any) {
-      console.error("Voice intent error:", err);
-      res.status(500).json({ error: err.message || "Failed to process voice intent" });
-    }
-  });
-
-  // 6. Astra Verification Suite Runner
-  app.get("/api/astra/verify", async (req, res) => {
-    try {
-      const { AstraVerificationSuite } = await import("./src/astra/tests/astraVerification");
-      const testReport = await AstraVerificationSuite.runAllTests();
-      res.json({ success: true, report: testReport });
-    } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
-    }
-  });
-
-  // 2. Save environment variables directly to .env file and process.env without needing Bash config
   // Repository publishing and environment administration belong in the local CLI.
   app.post(["/api/env/save", "/api/github/push"], (_req, res) => {
     res.status(410).json({ error: "Manage credentials and Git publishing outside the web interface." });

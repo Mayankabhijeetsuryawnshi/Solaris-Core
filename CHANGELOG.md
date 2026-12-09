@@ -5,6 +5,12 @@ All notable changes to the Solaris AI Ecosystem project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Added an independent dark theme for Monochrome.
+- Removed Astra voice code and its local API routes.
+- Replaced legacy export instructions with Solaris setup and verification steps.
+
 ## [1.9.0]
 
 - Fixed the utility panel on narrow landscape screens. It opens as a bounded drawer without squeezing the workspace.
