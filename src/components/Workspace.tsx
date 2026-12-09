@@ -70,7 +70,6 @@ import { SwarmDebatePanel } from "./SwarmDebatePanel";
 import { IndividualChatModal } from "./IndividualChatModal";
 import { SolarisBanner } from "./SolarisBanner";
 import OperationsDashboard from "./OperationsDashboard";
-import { AstraVoiceOverlay } from "../astra";
 
 import {getApiUrl, isValidBackendUrl, safeFetch, safeStorage} from "../utils/api";
 
@@ -187,7 +186,6 @@ export default function Workspace({
   const [isPersonaModalOpen, setIsPersonaModalOpen] = useState(false);
   const [isScheduledTasksOpen, setIsScheduledTasksOpen] = useState(false);
   const [isPluginsModalOpen, setIsPluginsModalOpen] = useState(false);
-  const [isAstraVoiceOpen, setIsAstraVoiceOpen] = useState(false);
   const [activePersona, setActivePersona] = useState<CustomPersona | null>(null);
   const [pendingPromptToSend, setPendingPromptToSend] = useState<string | null>(null);
 
@@ -1300,10 +1298,7 @@ We have compiled the structural results of the 12-stage roundtable. The combined
   // Hook to handle mobile detection state and set layout
   useEffect(() => {
     const checkMobile = () => {
-      const isLandscape = window.innerWidth > window.innerHeight;
-      // In landscape, only force mobile single-column layout if screen width is extremely small (< 640),
-      // otherwise, let it span out in horizontal comparison decks.
-      const mobile = isLandscape ? window.innerWidth < 640 : window.innerWidth < 1024;
+      const mobile = window.innerWidth < 1024;
       setIsMobile(mobile);
     };
     
@@ -2094,7 +2089,6 @@ Produce a clean, production-grade implementation, architectural layout, and vali
           onOpenPersonaModal={() => setIsPersonaModalOpen(true)}
           onOpenScheduledTasksModal={() => setIsScheduledTasksOpen(true)}
           onOpenPluginsModal={() => setIsPluginsModalOpen(true)}
-          onOpenAstraVoice={() => setIsAstraVoiceOpen(true)}
         />
 
         <MobileLayoutSwitcher
@@ -2299,7 +2293,7 @@ Produce a clean, production-grade implementation, architectural layout, and vali
       {/* Backdrop overlay for mobile */}
       {isMobile && isSidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black/60 z-45 transition-opacity backdrop-blur-xs"
+          className="utility-scrim fixed inset-x-0 bottom-0 bg-black/60 z-45 transition-opacity backdrop-blur-xs"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -4736,15 +4730,7 @@ Produce a clean, production-grade implementation, architectural layout, and vali
         }}
       />
 
-      {/* Astra Voice Assistant Overlay (Qwen3 & Nemotron-3 Omni) */}
-      <AstraVoiceOverlay
-        isOpen={isAstraVoiceOpen}
-        onClose={() => setIsAstraVoiceOpen(false)}
-        onDispatchToPrompt={(prompt) => {
-          setPromptInput(prompt);
-          setIsAstraVoiceOpen(false);
-        }}
-      />
+
 
       {/* Watermark in Bottom Right corner */}
       <div className="fixed bottom-2 right-2 z-50 pointer-events-none select-none font-mono text-[9px] uppercase tracking-wider text-white/20 bg-black/35 px-2 py-1 rounded backdrop-blur-[1px] border border-white/5 whitespace-nowrap">

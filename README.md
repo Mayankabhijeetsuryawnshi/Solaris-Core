@@ -4,6 +4,10 @@
 
 Open [Solaris](https://solaris-core.pages.dev/) and choose a visual mode. Both modes share the chatbot workspace. See [the version history](CHANGELOG.md) for the release catalog.
 
+| Galaxy on desktop | Monochrome utility drawer |
+| --- | --- |
+| ![Galaxy workspace on desktop](docs/demo/galaxy.png) | ![Monochrome drawer at 773 pixels wide](docs/demo/monochrome-drawer.png) |
+
 For local development, use Node 24, run `npm ci --ignore-scripts`, then `npm run dev`. Run `npm run lint`, `npm test`, and `npm run build` before publishing. Public chat uses a Pages Function and a shared quota Worker. The local Express server runs on loopback.
 
 

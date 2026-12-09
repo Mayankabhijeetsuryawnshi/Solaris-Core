@@ -5,7 +5,7 @@
 .mode-bar.work{background:#fff;color:#313f51;border-color:#dce1e7}
 .mode-bar.work [role=group]{border-color:#d6dce4}
 .mode-bar.work button[aria-pressed=true]{background:#e6edf6;color:#153a63}
-.mode-surface{position:relative;transform:translate(0);isolation:isolate}
+.mode-surface{position:relative;isolation:isolate}
 .work-page{min-height:calc(100dvh - 52px);background:#f5f6f8;color:#222c37;padding:clamp(24px,6vw,72px) 16px;font:400 1rem/1.55 Inter,system-ui,sans-serif}
 .work-content{max-width:840px;margin:auto}
 .work-heading,.work-meta,.work-sheet footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -24,7 +24,7 @@
 
 .mono { background:#fff; color:#111; }
 .mono > div { background:#fff!important; color:#111!important; }
-.mono :is([class*="bg-"],[style*="background"]):not(canvas):not(.ink-background *):not(.utility-panel, .utility-panel *) {
+.mono :is([class*="bg-"],[style*="background"]):not(canvas):not(.ink-background *):not(.utility-panel, .utility-panel *, .utility-scrim) {
   background-color:rgba(255,255,255,.92)!important; background-image:none!important;
 }
 .mono :is([class*="text-"],[style*="color"],.glass-panel,.glass-panel-subtle):not(.utility-panel, .utility-panel *) {
@@ -88,3 +88,6 @@
   color: rgb(var(--mode-rgb)) !important;
   border-color: rgb(var(--mode-rgb)) !important;
 }
+
+.utility-scrim,.utility-drawer,.utility-docked {top:52px;}
+.utility-drawer,.utility-docked {height:calc(100dvh - 52px);}

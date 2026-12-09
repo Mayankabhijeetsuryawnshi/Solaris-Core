@@ -278,9 +278,9 @@ export const SidebarUtilityPanel: React.FC<SidebarUtilityPanelProps> = ({
       transition={{ type: "tween", duration: 0.2 }}
       className={`utility-panel ${
         isMobile 
-          ? "fixed top-0 bottom-0 right-0 h-full z-50 w-[320px] sm:w-[340px] shadow-2xl border-l" 
-          : "shrink-0 border-l w-[340px]"
-      } bg-slate-950/95 border-slate-800/80 flex flex-col justify-between transition-all duration-300 h-screen overflow-hidden text-slate-200 font-sans`}
+          ? "utility-drawer fixed bottom-0 right-0 z-50 w-[min(100%,340px)] shadow-2xl border-l" 
+          : "utility-docked sticky shrink-0 border-l w-[340px] self-start"
+      } bg-slate-950/95 border-slate-800/80 flex flex-col justify-between transition-all duration-300 overflow-hidden text-slate-200 font-sans`}
     >
       {/* 1. Refined Header */}
       <div className="px-4 py-3.5 border-b border-slate-800/80 bg-slate-950/80 flex items-center justify-between shrink-0">
@@ -306,7 +306,7 @@ export const SidebarUtilityPanel: React.FC<SidebarUtilityPanelProps> = ({
       </div>
 
       {/* 2. Scrollable Body */}
-      <div className="p-4 space-y-4 overflow-y-auto flex-grow scrollbar-thin text-left">
+      <div className="p-4 space-y-4 overflow-y-auto min-h-0 flex-grow scrollbar-thin text-left">
         
         {/* Navigation Tabs (Segmented Control) */}
         <div className="p-1 bg-slate-900/80 border border-slate-800/60 rounded-lg flex flex-wrap gap-1 select-none">

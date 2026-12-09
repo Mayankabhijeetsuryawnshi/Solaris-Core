@@ -8,7 +8,6 @@ import { motion } from "motion/react";
 import { ArrowLeft, Sparkles, Trash2, Sliders, Activity, Sun, Moon, Layers, History, UserCheck, Calendar, Plug, Download } from "lucide-react";
 import { ModelInfo } from "../types";
 import ControlCluster from "./ControlCluster";
-import { AstraControlBar } from "../astra";
 
 interface WorkspaceHeaderProps {
   onBack: () => void;
@@ -36,7 +35,6 @@ interface WorkspaceHeaderProps {
   onOpenPersonaModal?: () => void;
   onOpenScheduledTasksModal?: () => void;
   onOpenPluginsModal?: () => void;
-  onOpenAstraVoice?: () => void;
 }
 
 export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
@@ -65,7 +63,6 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onOpenPersonaModal,
   onOpenScheduledTasksModal,
   onOpenPluginsModal,
-  onOpenAstraVoice,
 }) => {
   return (
     <>
@@ -171,10 +168,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             </div>
           )}
 
-          {/* Astra Voice Assistant Button */}
-          {onOpenAstraVoice && (
-            <AstraControlBar onOpenOverlay={onOpenAstraVoice} />
-          )}
+
 
           {/* Command Palette Trigger */}
           <button

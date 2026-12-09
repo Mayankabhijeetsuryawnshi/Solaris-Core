@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.0]
 
+- Fixed the utility panel on narrow landscape screens. It opens as a bounded drawer without squeezing the workspace.
+- Removed Astra voice mode from the workspace interface.
+
 - Galaxy and Monochrome share the full workspace and retain conversations when switching. The selector stays visible during scrolling.
 - Viewport-fixed trails follow the pointer while scrolling. Monochrome adds liquid ink, drifting shapes, droplets, and ripples with reduced-motion support.
 - Consensus, Code, and Simulation use distinct trail colors, glowing borders, and workspace gradients. The utility panel uses a black background.
