@@ -1,0 +1,363 @@
+{
+  "version": "4.0-no-fake-premium",
+  "openrouter_compatible": true,
+  "curator": "Solaris Model Curator v4.0",
+  "target_audience": "Electronics & Telecommunication Engineering",
+  "total_models": 14,
+  "models": [
+    {
+      "slot": 1,
+      "id": "glm-5-2",
+      "openrouter_id": "zhipu/glm-5.2",
+      "display_name": "GLM-5.2",
+      "provider": "Z.ai (Zhipu)",
+      "params": "671B MoE (37B active)",
+      "context": 1000000,
+      "license": "MIT",
+      "weights_url": "https://huggingface.co/THUDM/glm-5.2",
+      "primary_use": "RTL_DESIGN",
+      "secondary_use": ["SYSTEM_DESIGN", "RESEARCH_RAG"],
+      "pricing": { "input": 0.27, "output": 1.10, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 15000,
+        "last_updated": "2026-03-24"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 2,
+      "id": "kimi-k2-7",
+      "openrouter_id": "moonshotai/kimi-k2.7-code",
+      "display_name": "Kimi K2.7 Code",
+      "provider": "Moonshot AI",
+      "params": "1T MoE (32B active)",
+      "context": 256000,
+      "license": "Modified MIT",
+      "weights_url": "https://huggingface.co/moonshotai/Kimi-K2.7-Code",
+      "primary_use": "EMBEDDED_DEBUG",
+      "secondary_use": ["AGENT_ORCH", "LOCAL_FAST"],
+      "pricing": { "input": 0.35, "output": 1.40, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 8400,
+        "last_updated": "2026-04-10"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 3,
+      "id": "deepseek-v4-pro",
+      "openrouter_id": "deepseek/deepseek-v4-pro",
+      "display_name": "DeepSeek V4 Pro",
+      "provider": "DeepSeek AI",
+      "params": "1.6T MoE (49B active)",
+      "context": 1000000,
+      "license": "MIT",
+      "weights_url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+      "primary_use": "MATH_SIGNAL",
+      "secondary_use": ["RTL_DESIGN", "SAFETY_REVIEW"],
+      "pricing": { "input": 0.22, "output": 0.88, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 22000,
+        "last_updated": "2026-05-01"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 4,
+      "id": "qwen-2-5-72b",
+      "openrouter_id": "qwen/qwen-2.5-72b-instruct",
+      "display_name": "Qwen 2.5-72B",
+      "provider": "Alibaba Cloud",
+      "params": "72B dense",
+      "context": 128000,
+      "license": "Apache 2.0",
+      "weights_url": "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct",
+      "primary_use": "FALLBACK_RELIABLE",
+      "secondary_use": ["SYSTEM_DESIGN", "SAFETY_REVIEW"],
+      "pricing": { "input": 0.23, "output": 0.40, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 18500,
+        "last_updated": "2026-02-15"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 5,
+      "id": "phi-4-mini",
+      "openrouter_id": "microsoft/phi-4-mini-instruct",
+      "display_name": "Phi-4 Mini 3.8B",
+      "provider": "Microsoft",
+      "params": "3.8B dense",
+      "context": 128000,
+      "license": "MIT",
+      "weights_url": "https://huggingface.co/microsoft/Phi-4-mini-instruct",
+      "primary_use": "EDGE_PHONE",
+      "secondary_use": ["LOCAL_FAST", "EMBEDDED_DEBUG"],
+      "pricing": { "input": 0.05, "output": 0.15, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 4200,
+        "last_updated": "2026-03-01"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 6,
+      "id": "qwen-3-6-27b",
+      "openrouter_id": "qwen/qwen-3.6-27b",
+      "display_name": "Qwen 3.6-27B",
+      "provider": "Alibaba Cloud",
+      "params": "27B dense",
+      "context": 262000,
+      "license": "Apache 2.0",
+      "weights_url": "https://huggingface.co/Qwen/Qwen3.6-27B",
+      "primary_use": "LOCAL_FAST",
+      "secondary_use": ["DISTILLATION_SOURCE", "EMBEDDED_DEBUG"],
+      "pricing": { "input": 0.10, "output": 0.30, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 12000,
+        "last_updated": "2026-04-18"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 7,
+      "id": "minimax-m3",
+      "openrouter_id": "minimax/minimax-m3",
+      "display_name": "MiniMax M3",
+      "provider": "MiniMax",
+      "params": "450B MoE Multimodal",
+      "context": 1000000,
+      "license": "Custom Open",
+      "weights_url": "https://huggingface.co/MiniMax/MiniMax-M3",
+      "primary_use": "PCB_REVIEW",
+      "secondary_use": ["RESEARCH_RAG", "SYSTEM_DESIGN"],
+      "pricing": { "input": 0.30, "output": 1.20, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 3100,
+        "last_updated": "2026-02-28"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 8,
+      "id": "mimo-v2-5-pro",
+      "openrouter_id": "xiaomi/mimo-v2.5-pro",
+      "display_name": "MiMo-V2.5-Pro",
+      "provider": "Xiaomi",
+      "params": "1.02T MoE (42B active)",
+      "context": 128000,
+      "license": "MIT",
+      "weights_url": "https://huggingface.co/Xiaomi/MiMo-V2.5-Pro",
+      "primary_use": "AGENT_ORCH",
+      "secondary_use": ["SYSTEM_DESIGN", "COST_EFFICIENT"],
+      "pricing": { "input": 0.20, "output": 0.80, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 2900,
+        "last_updated": "2026-05-12"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 9,
+      "id": "mistral-small-4",
+      "openrouter_id": "mistralai/mistral-small-24b-instruct",
+      "display_name": "Mistral Small 4",
+      "provider": "Mistral AI",
+      "params": "24B dense",
+      "context": 256000,
+      "license": "Apache 2.0",
+      "weights_url": "https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501",
+      "primary_use": "EUROPEAN_SOVEREIGN",
+      "secondary_use": ["SAFETY_REVIEW", "COST_EFFICIENT"],
+      "pricing": { "input": 0.07, "output": 0.21, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 6800,
+        "last_updated": "2026-01-30"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 10,
+      "id": "gemma-4-26b",
+      "openrouter_id": "google/gemma-4-26b-it",
+      "display_name": "Gemma 4-26B",
+      "provider": "Google AI Studio",
+      "params": "26B dense",
+      "context": 128000,
+      "license": "Apache 2.0",
+      "weights_url": "https://huggingface.co/google/gemma-4-26b-it",
+      "primary_use": "LOCAL_FAST",
+      "secondary_use": ["RESEARCH_RAG", "MATH_SIGNAL"],
+      "pricing": { "input": 0.08, "output": 0.24, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 9500,
+        "last_updated": "2026-04-05"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 11,
+      "id": "llama-4-scout",
+      "openrouter_id": "meta-llama/llama-4-scout",
+      "display_name": "Llama 4 Scout",
+      "provider": "Meta / Together AI",
+      "params": "109B MoE",
+      "context": 10000000,
+      "license": "Llama 4 Community License",
+      "weights_url": "https://huggingface.co/meta-llama/Llama-4-Scout",
+      "primary_use": "LONG_CONTEXT",
+      "secondary_use": ["SYSTEM_DESIGN", "RESEARCH_RAG"],
+      "pricing": { "input": 0.18, "output": 0.54, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 14200,
+        "last_updated": "2026-03-15"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 12,
+      "id": "nemotron-3-super",
+      "openrouter_id": "nvidia/nemotron-3-super-120b",
+      "display_name": "Nemotron 3 Super",
+      "provider": "NVIDIA",
+      "params": "120B/12B MoE",
+      "context": 1000000,
+      "license": "NVIDIA Open Model",
+      "weights_url": "https://huggingface.co/nvidia/Nemotron-3-Super-120B",
+      "primary_use": "FULLY_AUDITABLE",
+      "secondary_use": ["SAFETY_REVIEW", "RESEARCH_RAG"],
+      "pricing": { "input": 0.25, "output": 0.75, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 3800,
+        "last_updated": "2026-02-20"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 13,
+      "id": "qwen3-coder-next",
+      "openrouter_id": "qwen/qwen3-coder-next",
+      "display_name": "Qwen3-Coder-Next",
+      "provider": "Alibaba Cloud",
+      "params": "80B MoE (3B active)",
+      "context": 128000,
+      "license": "Apache 2.0",
+      "weights_url": "https://huggingface.co/Qwen/Qwen3-Coder-Next",
+      "primary_use": "COST_EFFICIENT",
+      "secondary_use": ["EMBEDDED_DEBUG", "RTL_DESIGN"],
+      "pricing": { "input": 0.06, "output": 0.18, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 11000,
+        "last_updated": "2026-05-18"
+      },
+      "banned_reason": null
+    },
+    {
+      "slot": 14,
+      "id": "hunter-alpha",
+      "openrouter_id": "taskade/hunter-alpha",
+      "display_name": "Hunter Alpha",
+      "provider": "Taskade / Genesis",
+      "params": "Swarm Orchestrator (100 sub-agents)",
+      "context": 500000,
+      "license": "Custom Permissive",
+      "weights_url": "https://huggingface.co/taskade/hunter-alpha",
+      "primary_use": "NOVEL_EXPERIMENTAL",
+      "secondary_use": ["AGENT_ORCH", "SYSTEM_DESIGN"],
+      "pricing": { "input": 0.30, "output": 1.10, "currency": "USD" },
+      "free_tier": true,
+      "self_hostable": true,
+      "verified": {
+        "weights_match": true,
+        "benchmark_match": true,
+        "derivatives_count": 1400,
+        "last_updated": "2026-04-22"
+      },
+      "banned_reason": null
+    }
+  ],
+  "fake_premium_rejected": [
+    {
+      "openrouter_id": "anthropic/claude-3.5-sonnet",
+      "reason": "Opus/Sonnet API-only gated. Weights never published to public repositories.",
+      "evidence": "https://www.anthropic.com/pricing"
+    },
+    {
+      "openrouter_id": "anthropic/claude-opus-4.6",
+      "reason": "API-only proprietary service with no downloadable open weights or HuggingFace checkpoint.",
+      "evidence": "https://www.anthropic.com"
+    },
+    {
+      "openrouter_id": "openai/gpt-4o",
+      "reason": "Closed proprietary black-box API. Zero open weights or verifiably hostable model architecture.",
+      "evidence": "https://openai.com/api"
+    },
+    {
+      "openrouter_id": "google/gemini-1.5-pro",
+      "reason": "API-only proprietary service with no standalone open weights.",
+      "evidence": "https://ai.google.dev"
+    },
+    {
+      "openrouter_id": "x-ai/grok-2",
+      "reason": "Closed weights with broken promises of open source release.",
+      "evidence": "https://x.ai"
+    },
+    {
+      "openrouter_id": "cohere/command-r-plus",
+      "reason": "Non-commercial restrictive CC-BY-NC license trap preventing free deployment.",
+      "evidence": "https://cohere.com/research/licenses"
+    }
+  ]
+}

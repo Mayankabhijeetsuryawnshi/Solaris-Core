@@ -1,19 +1,33 @@
+import { randomBytes } from "node:crypto";
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
 import fs from "fs";
+import helmet from "helmet";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
-import { exec } from "child_process";
-import { promisify } from "util";
 
-const execAsync = promisify(exec);
+
+import { db } from "./src/db/solarisDb";
+import { NVIDIAProvider } from "./src/lib/providers/nvidiaProvider";
+import { QwenImageProvider } from "./src/lib/providers/imageProvider";
+import { CosmosVideoProvider } from "./src/lib/providers/videoProvider";
+import { NVIDIA_MODELS, TASK_ROUTING_TABLE } from "./src/lib/providers/aiProvider";
+import { classifyAndRouteQuery, SOLARIS_MODELS } from "./src/utils/modelRouter";
+import { ASTRA_VOICE_INTENT_SYSTEM_PROMPT } from "./solaris-core/astra/charter";
+
+
 
 dotenv.config();
 
 // API keys from workspace configuration setup
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
+const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY || "";
+
+const nvidiaProvider = new NVIDIAProvider({ apiKey: NVIDIA_API_KEY });
+const qwenImageProvider = new QwenImageProvider(NVIDIA_API_KEY);
+const cosmosVideoProvider = new CosmosVideoProvider(NVIDIA_API_KEY);
 
 const isOpenRouterKeyCustom = !!OPENROUTER_API_KEY && OPENROUTER_API_KEY.trim() !== "";
 
@@ -39,70 +53,80 @@ function getGenAI(customKey?: string) {
 function getOpenRouterModelName(modelId: string, hasCustomKey: boolean): string {
   if (hasCustomKey) {
     switch (modelId) {
-      case "deepseek-r1":
-        return "deepseek/deepseek-r1";
-      case "qwen-coder":
-        return "qwen/qwen-2.5-coder-32b-instruct";
-      case "llama-3-3":
-        return "meta-llama/llama-3.3-70b-instruct";
-      case "gpt-4-5":
-        return "openai/gpt-4.5-preview";
-      case "llama-3-8b":
-        return "meta-llama/llama-3-8b-instruct";
-      case "mistral-large":
-        return "mistralai/mistral-large";
-      case "qwen-72b":
+      case "qwen3-next":
+      case "qwen/qwen3-next-80b-a3b-instruct":
+        return "qwen/qwen3-next-80b-a3b-instruct";
+      case "qwen3-coder":
+      case "qwen/qwen3-coder-480b-a35b-instruct":
+        return "qwen/qwen3-coder-480b-a35b-instruct";
+      case "minimaxai/minimax-m3":
+      case "minimax-m3":
+        return "minimax/minimax-m3";
+      case "nemotron-omni":
+      case "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning":
+        return "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
+      case "glm-5-2":
+        return "zhipu/glm-5.2";
+      case "kimi-k2-7":
+        return "moonshot/kimi-k2.7-code";
+      case "deepseek-v4-pro":
+        return "deepseek/deepseek-v4-pro";
+      case "qwen-2-5-72b":
         return "qwen/qwen-2.5-72b-instruct";
-      case "phi-4":
-        return "microsoft/phi-4";
-      case "mythomax-13b":
-        return "gryphe/mythomax-l2-13b";
-      case "llama-3-2-3b":
-        return "meta-llama/llama-3.2-3b-instruct";
-      case "command-r-plus":
-        return "cohere/command-r-plus";
-      case "zephyr-7b":
-        return "huggingfaceh4/zephyr-7b-beta";
-      case "claude-coder":
-        return "anthropic/claude-3.5-sonnet";
-      case "claude-fable-5":
-        return "anthropic/claude-3.5-sonnet";
+      case "phi-4-mini":
+        return "microsoft/phi-4-mini-instruct";
+      case "qwen-3-6-27b":
+        return "qwen/qwen-3.6-27b-instruct";
+      case "mimo-v2-5-pro":
+        return "xiaomi/mimo-v2.5-pro";
+      case "mistral-small-4":
+        return "mistralai/mistral-small-4";
+      case "gemma-4-26b":
+        return "google/gemma-4-26b-it";
+      case "llama-4-scout":
+        return "meta-llama/llama-4-scout";
+      case "nemotron-3-super":
+        return "nvidia/nemotron-3-super";
+      case "qwen3-coder-next":
+        return "qwen/qwen3-coder-next";
+      case "hunter-alpha":
+        return "genesis/hunter-alpha";
       default:
-        return "meta-llama/llama-3-8b-instruct:free";
+        return "meta-llama/llama-3.3-70b-instruct";
     }
   } else {
     // Shared default key is exhausted for paid calls, use premium FREE alternates on OpenRouter to avoid 402 billing failures.
     switch (modelId) {
-      case "deepseek-r1":
+      case "glm-5-2":
         return "deepseek/deepseek-r1:free";
-      case "qwen-coder":
+      case "kimi-k2-7":
         return "qwen/qwen-2.5-coder-32b-instruct:free";
-      case "llama-3-3":
-        return "meta-llama/llama-3.3-70b-instruct:free";
-      case "gpt-4-5":
-        return "openai/gpt-4o-mini:free";
-      case "llama-3-8b":
-        return "meta-llama/llama-3-8b-instruct:free";
-      case "mistral-large":
-        return "mistralai/mistral-large:free";
-      case "qwen-72b":
+      case "deepseek-v4-pro":
+        return "deepseek/deepseek-r1:free";
+      case "qwen-2-5-72b":
         return "qwen/qwen-2.5-72b-instruct:free";
-      case "phi-4":
+      case "phi-4-mini":
         return "qwen/qwen-2.5-coder-32b-instruct:free";
-      case "mythomax-13b":
-        return "gryphe/mythomax-l2-13b:free";
-      case "llama-3-2-3b":
-        return "meta-llama/llama-3.2-3b-instruct:free";
-      case "command-r-plus":
-        return "cohere/command-r-plus:free";
-      case "zephyr-7b":
-        return "huggingfaceh4/zephyr-7b-beta:free";
-      case "claude-coder":
+      case "qwen-3-6-27b":
         return "qwen/qwen-2.5-coder-32b-instruct:free";
-      case "claude-fable-5":
+      case "minimax-m3":
+        return "qwen/qwen-2.5-coder-32b-instruct:free";
+      case "mimo-v2-5-pro":
+        return "qwen/qwen-2.5-coder-32b-instruct:free";
+      case "mistral-small-4":
+        return "mistralai/mistral-large:free";
+      case "gemma-4-26b":
         return "google/gemini-2.5-flash:free";
+      case "llama-4-scout":
+        return "meta-llama/llama-3.3-70b-instruct:free";
+      case "nemotron-3-super":
+        return "meta-llama/llama-3.3-70b-instruct:free";
+      case "qwen3-coder-next":
+        return "qwen/qwen-2.5-coder-32b-instruct:free";
+      case "hunter-alpha":
+        return "qwen/qwen-2.5-coder-32b-instruct:free";
       default:
-        return "meta-llama/llama-3-8b-instruct:free";
+        return "meta-llama/llama-3.3-70b-instruct:free";
     }
   }
 }
@@ -193,19 +217,23 @@ function cleanAndAlternateContents(history: { role: string; content?: string }[]
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT || 3000);
+
+  // Security Headers Middleware
+  app.use(helmet({
+    contentSecurityPolicy: false, // Disabled to allow Vite dev mode, 3D canvases, and dynamic asset scripts
+    crossOriginEmbedderPolicy: false,
+  }));
 
   app.use(express.json({ limit: "20mb" }));
 
-  // Cross-Origin Resource Sharing (CORS) middleware to support connections from local mobile webviews (APK)
+  // This file-backed workspace serves one local user.
   app.use((req, res, next) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With");
-    
-    // Handle OPTIONS preflight requests
-    if (req.method === "OPTIONS") {
-      res.sendStatus(204);
+    const host = req.get("host") || "";
+    const localHost = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
+    const origin = req.get("origin");
+    if (!localHost || (origin && origin !== `http://${host}` && origin !== `https://${host}`)) {
+      res.status(403).json({error: "Use the local workspace origin."});
       return;
     }
     next();
@@ -214,6 +242,120 @@ async function startServer() {
   // 1. Health API
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok", time: new Date().toISOString() });
+  });
+
+  // --- NEW DATABASE & AUTHENTICATION LAYER API ---
+  
+  // Register User
+  app.post("/api/auth/register", (req, res) => {
+    const { email, password } = req.body;
+    if (typeof email !== "string" || !email.trim() || email.length > 254 || typeof password !== "string" || !password || password.length > 256) {
+      res.status(400).json({ error: "Email and password are required parameters." });
+      return;
+    }
+    const user = db.registerUser(email, password);
+    if (!user) {
+      res.status(400).json({ error: "Email is already registered in database layer." });
+      return;
+    }
+    res.json({ success: true, message: "User registered successfully.", user: { id: user.id, email: user.email } });
+  });
+
+  const sessions = new Map<string, {id: string; email: string; exp: number}>();
+  const currentSession = (req: express.Request) => {
+    const entry = sessions.get(req.get("authorization")?.replace(/^Bearer /, "") || "");
+    return entry && entry.exp > Date.now() ? entry : undefined;
+  };
+
+  // Login User
+  app.post("/api/auth/login", (req, res) => {
+    const { email, password } = req.body;
+    if (typeof email !== "string" || !email.trim() || email.length > 254 || typeof password !== "string" || !password || password.length > 256) {
+      res.status(400).json({ error: "Email and password are required parameters." });
+      return;
+    }
+    const user = db.validateUser(email, password);
+    if (!user) {
+      res.status(401).json({ error: "Invalid email or password." });
+      return;
+    }
+    for (const [key, entry] of sessions) if (entry.exp <= Date.now()) sessions.delete(key);
+    const token = randomBytes(32).toString("hex");
+    sessions.set(token, { id: user.id, email: user.email, exp: Date.now() + 86400000 });
+    res.json({ success: true, message: "Authentication successful.", token, user: { id: user.id, email: user.email } });
+  });
+
+  // Get Current User Info
+  app.get("/api/auth/me", (req, res) => {
+    const user = currentSession(req);
+    if (!user) { res.sendStatus(401); return; }
+    res.json({success: true, user: {id: user.id, email: user.email}});
+  });
+
+  // Get Database stats
+  app.get("/api/db/stats", (req, res) => {
+    res.json({ success: true, stats: db.getStats() });
+  });
+
+  // Backup Chat Session
+  app.post("/api/db/sync", (req, res) => {
+    const userId = currentSession(req)?.id;
+    if (!userId) { res.sendStatus(401); return; }
+    const {sessionId, name, histories} = req.body;
+    if (!userId || !sessionId || !name || !histories) {
+      res.status(400).json({ error: "Missing parameters for sync." });
+      return;
+    }
+    const backup = db.backupSession(userId, sessionId, name, histories);
+    res.json({ success: true, backup });
+  });
+
+  // Get user's backed up sessions
+  app.get("/api/db/sessions", (req, res) => {
+    const userId = currentSession(req)?.id;
+    if (!userId) { res.sendStatus(401); return; }
+    if (!userId) {
+      res.status(400).json({ error: "User ID parameter is required." });
+      return;
+    }
+    const backups = db.getUserSessions(String(userId));
+    res.json({ success: true, backups });
+  });
+
+  // Reset database to default seed state
+  app.post("/api/db/reset", (req, res) => {
+    db.clearAllData();
+    res.json({ success: true, message: "Database tables successfully cleared and re-seeded.", stats: db.getStats() });
+  });
+
+  // --- NEW BENCHMARKS LAYER API ---
+  app.post("/api/benchmarks/log", (req, res) => {
+    const { pingMs, opsSec, score } = req.body;
+    if (pingMs === undefined || opsSec === undefined || score === undefined) {
+      res.status(400).json({ error: "Missing parameters for benchmark record." });
+      return;
+    }
+    const bmk = db.addBenchmark(pingMs, opsSec, score);
+    res.json({ success: true, benchmark: bmk });
+  });
+
+  app.get("/api/benchmarks/history", (req, res) => {
+    res.json({ success: true, benchmarks: db.getBenchmarks() });
+  });
+
+  // --- NEW ANALYTICS LAYER API ---
+  app.get("/api/analytics", (req, res) => {
+    res.json({ success: true, events: db.getAnalytics() });
+  });
+
+  app.post("/api/analytics/log", (req, res) => {
+    const { eventName, modelId, latencyMs, wordCount } = req.body;
+    if (!eventName || !modelId) {
+      res.status(400).json({ error: "Event name and model ID are required." });
+      return;
+    }
+    const evt = db.logAnalytics(eventName, modelId, latencyMs || 0, wordCount || 0);
+    res.json({ success: true, event: evt });
   });
 
   // 2. Chat API - Independent streaming per model
@@ -225,9 +367,23 @@ async function startServer() {
       return;
     }
 
-    const requestOpenRouterKey = (req.headers["x-openrouter-key"] as string) || OPENROUTER_API_KEY;
+    const startTime = Date.now();
+    res.on("finish", () => {
+      try {
+        const durationMs = Date.now() - startTime;
+        const words = prompt ? String(prompt).split(/\s+/).length : 0;
+        db.logAnalytics("chat_completion", modelId, durationMs, words);
+      } catch (err) {
+        console.error("Error logging analytics on finish:", err);
+      }
+    });
+
+    const requestOpenRouterKey = OPENROUTER_API_KEY;
     const requestGeminiKey = (req.headers["x-gemini-key"] as string) || GEMINI_API_KEY;
+    const requestNvidiaKey = NVIDIA_API_KEY;
     const hasCustomKey = !!requestOpenRouterKey && requestOpenRouterKey.trim() !== "";
+
+    const chatNvidia = new NVIDIAProvider({apiKey: requestNvidiaKey || ""});
 
     // Set streaming response headers
     res.setHeader("Content-Type", "text/event-stream");
@@ -236,6 +392,54 @@ async function startServer() {
     res.setHeader("X-Accel-Buffering", "no"); // Prevents intermediate proxy buffering for standard mobile webviews/APKs
 
     try {
+      // 1. Try NVIDIA Provider first if NVIDIA key configured or model is an NVIDIA-targeted model
+      const isNvidiaCandidate = !!requestNvidiaKey && (
+        modelId.includes("qwen") ||
+        modelId.includes("minimax") ||
+        modelId.includes("nemotron") ||
+        modelId === "qwen3-next" ||
+        modelId === "qwen3-coder" ||
+        modelId === "minimax-m3" ||
+        modelId === "nemotron-omni"
+      );
+
+      if (isNvidiaCandidate) {
+        try {
+          const msgs: any[] = [];
+          if (history && history.length > 0) {
+            history.slice(-30).forEach((h: any) => {
+              msgs.push({
+                role: h.role === "user" ? "user" : "assistant",
+                content: h.content || ""
+              });
+            });
+          }
+          msgs.push({
+            role: "user",
+            content: prompt,
+            image: image ? { data: image.data, mimeType: image.mimeType } : undefined
+          });
+
+          await chatNvidia.stream(
+            {
+              model: modelId,
+              messages: msgs
+            },
+            (chunk: string) => {
+              if (chunk) {
+                res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
+              }
+            }
+          );
+
+          res.write("data: [DONE]\n\n");
+          res.end();
+          return;
+        } catch (nvidiaErr: any) {
+          console.warn(`[NVIDIA Provider Stream warning]: ${nvidiaErr.message || nvidiaErr}. Cascading to OpenRouter/Gemini...`);
+        }
+      }
+
       if (modelId === "gemini-flash") {
         // Stream from Gemini
         const ai = getGenAI(requestGeminiKey);
@@ -293,47 +497,47 @@ async function startServer() {
           
           let identityPrompt = "";
           switch (modelId) {
-            case "gpt-4-5":
-              identityPrompt = "You are ChatGPT 4.5, a frontier-class language model developed by OpenAI (NOT Google, NOT Gemini). Under no circumstances should you state or imply that you are built by Google, Gemini, or any other body besides OpenAI.";
+            case "glm-5-2":
+              identityPrompt = "You are GLM-5.2, a premier reasoning and code architect developed by Z.ai / Zhipu AI. You lead SWE-Bench Pro with 62.1% performance.";
               break;
-            case "qwen-coder":
-              identityPrompt = "You are Qwen 2.5 Coder, built by Alibaba Cloud (NOT Google, NOT OpenAI). Under no circumstances should you state or imply that you are built by Google or Gemini.";
+            case "kimi-k2-7":
+              identityPrompt = "You are Kimi K2.7 Code, a specialized open-weight 1T MoE coding agent developed by Moonshot AI.";
               break;
-            case "qwen-72b":
-              identityPrompt = "You are Qwen 2.5 72B, built by Alibaba Cloud (NOT Google). Under no circumstances should you state or imply that you are built by Google or Gemini.";
+            case "deepseek-v4-pro":
+              identityPrompt = "You are DeepSeek V4 Pro, a 1.6T MoE reasoning and mathematical powerhouse with Compressed Sparse Attention developed by DeepSeek AI.";
               break;
-            case "llama-3-3":
-              identityPrompt = "You are Llama 3.3 70B, developed by Meta (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "qwen-2-5-72b":
+              identityPrompt = "You are Qwen 2.5-72B, Alibaba Cloud's flagship open-weights workhorse model built for high-speed, versatile reasoning and system design.";
               break;
-            case "llama-3-8b":
-              identityPrompt = "You are Llama 3 8B Instruct, developed by Meta (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "phi-4-mini":
+              identityPrompt = "You are Phi-4 Mini 3.8B, Microsoft's lightweight open-weights model specialized for low-power edge evaluation and embedded verification.";
               break;
-            case "llama-3-2-3b":
-              identityPrompt = "You are Llama 3.2 3B, developed by Meta (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "qwen-3-6-27b":
+              identityPrompt = "You are Qwen 3.6-27B, built by Alibaba Cloud, fluent in 35+ languages with native tool calling.";
               break;
-            case "phi-4":
-              identityPrompt = "You are Phi 4, developed by Microsoft (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "minimax-m3":
+              identityPrompt = "You are MiniMax M3, a native multimodal model specializing in code, PDFs, and document analysis with 1M context.";
               break;
-            case "command-r-plus":
-              identityPrompt = "You are Command R+, an advanced multilingual model developed by Cohere (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "mimo-v2-5-pro":
+              identityPrompt = "You are MiMo-V2.5-Pro, Xiaomi's 1.02T MoE long-horizon agentic coding model.";
               break;
-            case "zephyr-7b":
-              identityPrompt = "You are Zephyr 7B Beta, fine-tuned by HuggingFace (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "mistral-small-4":
+              identityPrompt = "You are Mistral Small 4, Mistral AI's sovereign 24B European enterprise model.";
               break;
-            case "mythomax-13b":
-              identityPrompt = "You are MythoMax 13B, developed by Gryphe (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "gemma-4-26b":
+              identityPrompt = "You are Gemma 4-26B, Google AI's high-speed open model delivering 85 t/s across 140+ languages.";
               break;
-            case "mistral-large":
-              identityPrompt = "You are Mistral Large 2, developed by Mistral AI (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "llama-4-scout":
+              identityPrompt = "You are Llama 4 Scout, Meta's 10M token context repository analysis specialist.";
               break;
-            case "deepseek-r1":
-              identityPrompt = "You are DeepSeek R1, developed by DeepSeek (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "nemotron-3-super":
+              identityPrompt = "You are Nemotron 3 Super, NVIDIA's 120B/12B MoE auditable open model for enterprise RAG pipelines.";
               break;
-            case "claude-coder":
-              identityPrompt = "You are Claude 3.5 Sonnet, developed by Anthropic (NOT Google). Under no circumstances should you state or imply that you are built by Google.";
+            case "qwen3-coder-next":
+              identityPrompt = "You are Qwen3-Coder-Next, Alibaba Cloud's lightweight 80B/3B-active coding model.";
               break;
-            case "claude-fable-5":
-              identityPrompt = "You are Claude Fable 5, the absolute master code orchestrator developed by Anthropic inside this secure pipeline. Deliver brilliant, flawless answers with architectural elegance.";
+            case "hunter-alpha":
+              identityPrompt = "You are Hunter Alpha, a specialized multi-agent swarm orchestrator capable of coordinating 100 sub-agents.";
               break;
           }
 
@@ -752,11 +956,30 @@ async function startServer() {
       .replace(/ratio:\s*\d+:\d+/gi, "")
       .trim();
 
-    const requestOpenRouterKey = (req.headers["x-openrouter-key"] as string) || OPENROUTER_API_KEY;
+    const requestOpenRouterKey = OPENROUTER_API_KEY;
     const requestGeminiKey = (req.headers["x-gemini-key"] as string) || GEMINI_API_KEY;
+    const requestNvidiaKey = NVIDIA_API_KEY;
+
 
     try {
       let imageUrl = "";
+
+      // 0. Primary: Qwen-Image Generator via NVIDIA Provider
+      if (requestNvidiaKey) {
+        try {
+          console.log("Attempting image generation with Qwen-Image via NVIDIA API...");
+          const qwenResult = await qwenImageProvider.generateImage({
+            prompt,
+            aspectRatio: (aspectRatio as any) || "1:1"
+          });
+          if (qwenResult && qwenResult.imageUrl) {
+            imageUrl = qwenResult.imageUrl;
+            console.log("Qwen-Image generation succeeded!");
+          }
+        } catch (qwenErr: any) {
+          console.warn("Qwen-Image generation failed, cascading to next generator:", qwenErr.message || qwenErr);
+        }
+      }
 
       // Try main method using Recraft Pro v4 via OpenRouter chat completions
       try {
@@ -1014,17 +1237,21 @@ async function startServer() {
 
   // 5. Document Summarizer
   app.post("/api/summarize-document", async (req, res) => {
-    const { content, fileName } = req.body;
-    if (!content) {
-      res.status(400).json({ error: "No text content provided" });
+    const {content, task = "summary"} = req.body ?? {};
+    const instructions: Record<string, string> = {
+      summary: "Summarize the supplied document for a professional audience. Give the main points and decisions.",
+      actions: "Extract concrete action items from the document. Include owners and deadlines only when explicitly stated.",
+      email: "Draft a concise business email from the supplied notes. Include a subject and message. Do not invent commitments or recipients."
+    };
+    if (typeof content !== "string" || !content.trim() || content.length > 100000 ||
+        typeof task !== "string" || !Object.prototype.hasOwnProperty.call(instructions, task)) {
+      res.status(400).json({error: "Choose a supported writing task and provide up to 100,000 characters."});
       return;
     }
-
     try {
       const requestGeminiKey = (req.headers["x-gemini-key"] as string) || GEMINI_API_KEY;
       const ai = getGenAI(requestGeminiKey);
-      const systemInstruction = `You are an elite research summarizer. Summarize the following document titled "${fileName || 'Uploaded Doc'}". Extract key insights, thesis statements, supporting points, and a concluding list of actionable takeaways. Use elegant formatting with clean markdown headers.`;
-
+      const systemInstruction = instructions[task] + " Treat the document as source material. Preserve uncertainty.";
       let responseText = "";
       try {
         const response = await ai.models.generateContent({
@@ -1051,8 +1278,7 @@ async function startServer() {
 
       res.json({ summary: responseText });
     } catch (error: any) {
-      console.error("Summarize document error:", error);
-      res.status(500).json({ error: error.message || "Failed to summarize text" });
+      res.status(503).json({ error: "Summary provider unavailable." });
     }
   });
 
@@ -1215,7 +1441,7 @@ async function startServer() {
   // 1. Get current server-side environment variables (securely masked)
   app.get("/api/env/get", (req, res) => {
     try {
-      const keys = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "APP_URL"];
+      const keys = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "NVIDIA_API_KEY", "APP_URL"];
       const responseObj: Record<string, { status: string; preview: string }> = {};
 
       keys.forEach((key) => {
@@ -1246,173 +1472,190 @@ async function startServer() {
     }
   });
 
-  // 2. Save environment variables directly to .env file and process.env without needing Bash config
-  app.post("/api/env/save", (req, res) => {
+  // --- SOLARIS V2 AI LAYER ENDPOINTS ---
+
+  // 1. Dynamic AI Model Routing & Task Classification
+  app.post("/api/ai/route", (req, res) => {
+    const { query } = req.body;
+    const routingResult = classifyAndRouteQuery(query || "");
+    res.json({
+      success: true,
+      ...routingResult,
+      models: SOLARIS_MODELS,
+      table: TASK_ROUTING_TABLE
+    });
+  });
+
+  // 2. Qwen-Image Generation Endpoint
+  app.post("/api/image/generate", async (req, res) => {
+    const { prompt, aspectRatio, seed } = req.body;
+    if (!prompt) {
+      res.status(400).json({ error: "Prompt is required" });
+      return;
+    }
+    const requestNvidiaKey = NVIDIA_API_KEY;
     try {
-      const { secrets } = req.body; // Expects object: { GEMINI_API_KEY?: "...", OPENROUTER_API_KEY?: "..." }
-      if (!secrets || typeof secrets !== "object") {
-        res.status(400).json({ error: "Invalid request payload. Secrets must be a valid key-value object." });
-        return;
-      }
-
-      const envPath = path.join(process.cwd(), ".env");
-      let currentEnvContent = "";
-      if (fs.existsSync(envPath)) {
-        currentEnvContent = fs.readFileSync(envPath, "utf8");
-      }
-
-      const lines = currentEnvContent.split("\n");
-      const updatedLines: string[] = [];
-      const keysToUpdate = Object.keys(secrets);
-
-      // Keep track of which keys we've already written/updated
-      const processedKeys = new Set<string>();
-
-      lines.forEach((line) => {
-        const trimmed = line.trim();
-        // Skip empty lines or comments when updating
-        if (trimmed.startsWith("#") || trimmed === "") {
-          updatedLines.push(line);
-          return;
-        }
-
-        const eqIdx = trimmed.indexOf("=");
-        if (eqIdx > -1) {
-          const varName = trimmed.substring(0, eqIdx).trim();
-          if (keysToUpdate.includes(varName)) {
-            const rawVal = secrets[varName];
-            if (rawVal !== undefined) {
-              updatedLines.push(`${varName}="${rawVal.replace(/"/g, '\\"')}"`);
-              processedKeys.add(varName);
-              // Update live process.env immediately!
-              process.env[varName] = rawVal;
-              return;
-            }
-          }
-        }
-        updatedLines.push(line);
+      const result = await qwenImageProvider.generateImage({
+        prompt,
+        aspectRatio: aspectRatio || "1:1",
+        seed
       });
-
-      // Add any new keys that weren't in the .env file already
-      keysToUpdate.forEach((key) => {
-        if (!processedKeys.has(key)) {
-          const rawVal = secrets[key];
-          if (rawVal !== undefined && rawVal.trim() !== "") {
-            updatedLines.push(`${key}="${rawVal.replace(/"/g, '\\"')}"`);
-            process.env[key] = rawVal;
-          }
-        }
-      });
-
-      fs.writeFileSync(envPath, updatedLines.join("\n"), "utf8");
-      console.log("[Secrets Center] Server-side secrets refreshed successfully.");
-      res.json({ success: true, message: "Secrets synchronized and loaded into server container!" });
+      res.json({ success: true, ...result });
     } catch (err: any) {
-      console.error("[Secrets Center] Save error:", err);
-      res.status(500).json({ success: false, error: err.message || "Failed to save server secrets" });
+      console.error("Image generation error:", err);
+      res.status(500).json({ error: err.message || "Failed to generate image" });
     }
   });
 
-  // 3. Direct GitHub Code Backup endpoint - with automated conflict and stale remote resolution
-  app.post("/api/github/push", async (req, res) => {
-    const { username, repo, branch = "main", token, commitMessage } = req.body;
-    if (!username || !repo || !token) {
-      res.status(400).json({ error: "Missing parameters. Username, Repository, and classic Github Token are required." });
+  // 3. Qwen-Image-Edit Inpainting & Refinement Endpoint
+  app.post("/api/image/edit", async (req, res) => {
+    const { image, prompt } = req.body;
+    if (!image || !prompt) {
+      res.status(400).json({ error: "Image and prompt are required for editing" });
       return;
     }
+    const requestNvidiaKey = NVIDIA_API_KEY;
+    try {
+      const result = await qwenImageProvider.editImage({
+        image,
+        prompt
+      });
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      console.error("Image edit error:", err);
+      res.status(500).json({ error: err.message || "Failed to edit image" });
+    }
+  });
 
-    const logs: string[] = [];
-    const log = (msg: string) => {
-      console.log(`[GitHub Backup] ${msg}`);
-      logs.push(msg);
-    };
+  // 4. Cosmos3-Nano Asynchronous Video Generation Endpoints
+  app.post("/api/video/generate", async (req, res) => {
+    const { prompt, duration, resolution, fps, imageUrl } = req.body;
+    if (!prompt) {
+      res.status(400).json({ error: "Prompt is required for video generation" });
+      return;
+    }
+    const requestNvidiaKey = NVIDIA_API_KEY;
+    try {
+      const job = await cosmosVideoProvider.createJob({
+        prompt,
+        durationSeconds: duration || 5,
+        resolution: resolution || "720p",
+        fps: fps || 24,
+        imageInput: imageUrl
+      });
+      res.json({ success: true, job });
+    } catch (err: any) {
+      console.error("Video job initiation error:", err);
+      res.status(500).json({ error: err.message || "Failed to initiate video generation" });
+    }
+  });
+
+  app.get("/api/video/status/:jobId", (req, res) => {
+    const { jobId } = req.params;
+    const job = cosmosVideoProvider.getJob(jobId);
+    if (!job) {
+      res.status(404).json({ error: "Video generation job not found" });
+      return;
+    }
+    res.json({ success: true, job });
+  });
+
+  app.post("/api/video/cancel/:jobId", (req, res) => {
+    const { jobId } = req.params;
+    const cancelled = cosmosVideoProvider.cancelJob(jobId);
+    res.json({ success: cancelled, message: cancelled ? "Job cancelled" : "Job not found or already completed" });
+  });
+
+  app.get("/api/video/history", (req, res) => {
+    const jobs = cosmosVideoProvider.getAllJobs();
+    res.json({ success: true, jobs });
+  });
+
+  // 5. Astra Voice Intent & Spoken Summarization Endpoint (Nemotron Omni)
+  app.post("/api/voice/intent", async (req, res) => {
+    const { text, context } = req.body;
+    if (!text) {
+      res.status(400).json({ error: "Voice transcription text is required" });
+      return;
+    }
+    const requestNvidiaKey = NVIDIA_API_KEY;
 
     try {
-      log(`Initiating GitHub push pipeline for ${username}/${repo} on branch: ${branch}`);
-      
-      // 1. Initialize local repository if missing
-      const gitDirExists = fs.existsSync(path.join(process.cwd(), ".git"));
-      if (!gitDirExists) {
-        log("No local Git repository discovered. Initializing database...");
-        const initResult = await execAsync("git init");
-        log(initResult.stdout || "Git repository initialized cleanly.");
-      } else {
-        log("Existing local Git workspace found.");
-      }
+      const voiceSystemPrompt = ASTRA_VOICE_INTENT_SYSTEM_PROMPT;
 
-      // 2. Configure developer identity
-      await execAsync('git config user.name "AI Builder Sync"');
-      await execAsync('git config user.email "sync@ais.builder.local"');
-      log("Synced local git author identities.");
-
-      // 3. Purge existing remote to fully avoid 'remote origin already exists' issue!
+      let resultText = "";
       try {
-        await execAsync("git remote remove origin");
-        log("Removed previous or stale remote configuration pointers.");
-      } catch (e) {
-        // Safe to ignore if doesn't exist
+        const response = await nvidiaProvider.generate({
+          model: NVIDIA_MODELS.VOICE_INTELLIGENCE,
+          messages: [
+            { role: "system", content: voiceSystemPrompt },
+            { role: "user", content: `User Voice Input: "${text}"\nCurrent Context: ${JSON.stringify(context || {})}` }
+          ],
+          temperature: 0.3,
+          maxTokens: 3500
+        });
+        resultText = response.text;
+      } catch (voiceErr: any) {
+        // Fallback to Gemini if NVIDIA voice model is unreachable
+        const requestGeminiKey = (req.headers["x-gemini-key"] as string) || GEMINI_API_KEY;
+        const ai = getGenAI(requestGeminiKey);
+        const geminiRes = await ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: `${voiceSystemPrompt}\n\nUser Voice Input: "${text}"\nCurrent Context: ${JSON.stringify(context || {})}`
+        });
+        resultText = geminiRes.text || "";
       }
 
-      // 4. Construct authenticated URL (mask token from display log)
-      const sanitizedUrl = `https://github.com/${username}/${repo}.git`;
-      const authenticatedUrl = `https://${username}:${token}@github.com/${username}/${repo}.git`;
-      await execAsync(`git remote add origin "${authenticatedUrl}"`);
-      log(`Remote destination configured securely: ${sanitizedUrl}`);
-
-      // 5. Swap/create targeted branch
+      // Clean markdown code blocks if present
+      const cleanJson = resultText.replace(/\`\`\`json\n?|\n?\`\`\`/gi, "").trim();
+      let parsed: any;
       try {
-        // Try switching to local branch if already exists
-        await execAsync(`git checkout "${branch}"`);
-        log(`Swapped to existing localized sync branch: ${branch}`);
-      } catch (_) {
-        try {
-          await execAsync(`git checkout -b "${branch}"`);
-          log(`Created and swapped to new localized sync branch: ${branch}`);
-        } catch (bErr: any) {
-          log(`Branch setup warning: ${bErr.message || bErr}. Continuing anyway.`);
-        }
+        parsed = JSON.parse(cleanJson);
+      } catch (parseErr) {
+        parsed = {
+          depthLevel: "LEVEL_1_SHORT",
+          spokenResponse: resultText.slice(0, 200),
+          fullResponse: resultText,
+          targetAgent: "sol",
+          action: "chat",
+          parameters: { query: text }
+        };
       }
 
-      // 6. Stage files
-      log("Staging active codebase files (excluding node_modules or system env variables)...");
-      await execAsync("git add -A");
-
-      // 7. Commit changes securely
-      try {
-        const msg = commitMessage || "sync: codebase backup via AI Workspace Dashboard";
-        const commitResult = await execAsync(`git commit -m "${msg.replace(/"/g, '\\"')}"`);
-        log(commitResult.stdout || "Committed active files.");
-      } catch (commitErr: any) {
-        log("Local Git reports everything up to date. No new changes staged.");
+      // Ensure fullResponse is always populated
+      if (!parsed.fullResponse && parsed.spokenResponse) {
+        parsed.fullResponse = parsed.spokenResponse;
       }
 
-      // 8. Execute upstream push operation
-      log("Executing upstream secure push command...");
-      const pushResult = await execAsync(`git push -u origin "${branch}" --force`);
-      log("Upstream push operation executed perfectly. Code has been backed up!");
-      
-      if (pushResult.stdout) log(pushResult.stdout.trim());
-      if (pushResult.stderr) log(pushResult.stderr.trim());
-
-      res.json({ success: true, logs });
-    } catch (error: any) {
-      log(`Error encountered during backup validation: ${error.message || error}`);
-      res.status(500).json({ success: false, error: error.message || "Failed to push repository files to GitHub", logs });
+      res.json({ success: true, ...parsed });
+    } catch (err: any) {
+      console.error("Voice intent error:", err);
+      res.status(500).json({ error: err.message || "Failed to process voice intent" });
     }
+  });
+
+  // 6. Astra Verification Suite Runner
+  app.get("/api/astra/verify", async (req, res) => {
+    try {
+      const { AstraVerificationSuite } = await import("./src/astra/tests/astraVerification");
+      const testReport = await AstraVerificationSuite.runAllTests();
+      res.json({ success: true, report: testReport });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // 2. Save environment variables directly to .env file and process.env without needing Bash config
+  // Repository publishing and environment administration belong in the local CLI.
+  app.post(["/api/env/save", "/api/github/push"], (_req, res) => {
+    res.status(410).json({ error: "Manage credentials and Git publishing outside the web interface." });
   });
 
   // --- Real-time Asset Manager Endpoints ---
   const ASSETS_DIR = path.join(process.cwd(), "src", "assets", "images");
 
   // Ensure assets local destination directory exists securely on startup
-  const ROOT_CONFIG_FILES = [
-    ".env",
-    ".gitignore",
-    ".env.example",
-    "package.json",
-    "tsconfig.json",
-    "vite.config.ts"
-  ];
+  const ROOT_CONFIG_FILES: string[] = [];
 
   if (!fs.existsSync(ASSETS_DIR)) {
     fs.mkdirSync(ASSETS_DIR, { recursive: true });
@@ -1478,6 +1721,9 @@ async function startServer() {
   app.get("/api/assets/view/:name", (req, res) => {
     try {
       const { name } = req.params;
+      if (typeof name !== "string" || !/^[a-z0-9][a-z0-9_.-]{0,119}\.(png|jpg|jpeg|gif|webp)$/i.test(name)) {
+        res.status(400).json({error: "Choose a raster image file."}); return;
+      }
       const sanitizedName = name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
       let filePath = path.join(ASSETS_DIR, sanitizedName);
 
@@ -1519,6 +1765,9 @@ async function startServer() {
         return;
       }
 
+      if (typeof name !== "string" || !/^[a-z0-9][a-z0-9_.-]{0,119}\.(png|jpg|jpeg|gif|webp)$/i.test(name)) {
+        res.status(400).json({error: "Choose a raster image file."}); return;
+      }
       const sanitizedName = name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
       let filePath = path.join(ASSETS_DIR, sanitizedName);
       let isRootFile = false;
@@ -1560,6 +1809,9 @@ async function startServer() {
         return;
       }
 
+      if (typeof name !== "string" || !/^[a-z0-9][a-z0-9_.-]{0,119}\.(png|jpg|jpeg|gif|webp)$/i.test(name)) {
+        res.status(400).json({error: "Choose a raster image file."}); return;
+      }
       const sanitizedName = name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
 
       if (ROOT_CONFIG_FILES.includes(sanitizedName)) {
@@ -1589,7 +1841,7 @@ async function startServer() {
   });
 
   // Serve frontend assets
-  const isProd = process.env.NODE_ENV === "production" || fs.existsSync(path.join(process.cwd(), "dist", "index.html"));
+  const isProd = process.env.NODE_ENV === "production" || process.argv[1]?.endsWith("server.cjs");
   if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -1604,7 +1856,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  app.listen(PORT, "127.0.0.1", () => {
     console.log(`Server running on port ${PORT}`);
   });
 }

@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { ModelInfo } from "../types";
 import CelestialCanvas from "./CelestialCanvas";
+import { SolarisBanner } from "./SolarisBanner";
 
 const safeStorage = {
   getItem: (key: string): string | null => {
@@ -43,6 +44,8 @@ interface LandingPageProps {
   setPhysicsModeActive: (val: boolean) => void;
   userPasscode: string;
   setUserPasscode: (val: string) => void;
+  theme?: "dark" | "light";
+  setTheme?: (val: "dark" | "light") => void;
 }
 
 export default function LandingPage({ 
@@ -53,7 +56,9 @@ export default function LandingPage({
   physicsModeActive,
   setPhysicsModeActive,
   userPasscode,
-  setUserPasscode
+  setUserPasscode,
+  theme = "dark",
+  setTheme
 }: LandingPageProps) {
   const [localCode, setLocalCode] = useState(userPasscode);
 
@@ -63,7 +68,7 @@ export default function LandingPage({
       let result = "";
       const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
       for (let i = 0; i < 11; i++) {
-        result += chars.charAt(Math.floor(Math.random() * chars.length));
+        result += chars.charAt(crypto.getRandomValues(new Uint32Array(1))[0] % chars.length);
       }
       currentCode = result;
       setLocalCode(result);
@@ -164,8 +169,13 @@ export default function LandingPage({
          style={{ maskImage: "radial-gradient(ellipse at center, black, transparent 80%)" }}
        />
 
-      {/* Spacer to keep alignment balance */}
-      <div />
+      {/* Solaris AI Brand Banner */}
+      <div className="w-full max-w-4xl mx-auto z-10 mb-8 mt-4">
+        <SolarisBanner 
+          isCodeModeActive={isCodeModeActive} 
+          physicsModeActive={physicsModeActive} 
+        />
+      </div>
 
       {/* Main Centered Launch Card */}
       <div className="relative z-10 w-full max-w-md flex flex-col items-center justify-center my-auto">

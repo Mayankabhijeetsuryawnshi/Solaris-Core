@@ -1,3 +1,4 @@
+import {chatConnectionLabel} from "./SidebarUtilityPanel";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -43,201 +44,35 @@ import {
 } from "lucide-react";
 import { ModelInfo, ModelResponse, ChatMessage, StreamStatus, CustomWorkflow, ChatSession } from "../types";
 import ModelCard from "./ModelCard";
+import { SidebarUtilityPanel } from "./SidebarUtilityPanel";
 import CelestialCanvas from "./CelestialCanvas";
 import VideoDetectionModule from "./VideoDetectionModule";
 import PhysicsSpace from "./PhysicsSpace";
 import ControlCluster from "./ControlCluster";
+
+// Feature Suite Imports
+import TokenBudgetModal from "./TokenBudgetModal";
+import BatchProcessingModal from "./BatchProcessingModal";
+import VersionHistoryDrawer from "./VersionHistoryDrawer";
+import PersonaManagerModal from "./PersonaManagerModal";
+import ScheduledTasksModal from "./ScheduledTasksModal";
+import PluginsManagerModal from "./PluginsManagerModal";
+import { CustomPersona } from "../types";
+import { estimateTokenBudget, saveWorkspaceSnapshot, getWorkspaceSnapshots } from "../utils/efficiencyEngine";
+import { renderFormattedConsensusText } from "../utils/mathRenderer";
+import { academicProfiles } from "../data/academicProfiles";
 
 // Modular Sub-Components
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import { WorkspacePromptBar } from "./WorkspacePromptBar";
 import { MobileLayoutSwitcher } from "./MobileLayoutSwitcher";
 import { SwarmDebatePanel } from "./SwarmDebatePanel";
-import { SidebarUtilityPanel } from "./SidebarUtilityPanel";
 import { IndividualChatModal } from "./IndividualChatModal";
+import { SolarisBanner } from "./SolarisBanner";
+import OperationsDashboard from "./OperationsDashboard";
+import { AstraVoiceOverlay } from "../astra";
 
-const isValidBackendUrl = (url: string | null | undefined) => {
-  if (!url) return false;
-  const lower = url.trim().toLowerCase();
-  if (lower === "" || lower.startsWith("capacitor:") || lower.startsWith("file:") || lower.includes("capacitor://")) {
-    return false;
-  }
-  
-  // If running inside Capacitor APK on a physical device or emulator, localhost is invalid as a backend API endpoint
-  const isAPK = !!(window as any).Capacitor ||
-    window.location.protocol === "capacitor:" ||
-    window.location.protocol === "file:" ||
-    window.location.origin?.includes("capacitor://");
-
-  if (isAPK && (lower.includes("localhost") || lower.includes("127.0.0.1"))) {
-    return false;
-  }
-  return true;
-};
-
-const safeStorage = {
-  getItem: (key: string): string | null => {
-    try {
-      return localStorage.getItem(key);
-    } catch (e) {
-      console.warn("Storage access denied for key:", key, e);
-      return null;
-    }
-  },
-  setItem: (key: string, value: string): void => {
-    try {
-      localStorage.setItem(key, value);
-    } catch (e) {
-      console.warn("Storage write denied for key:", key, e);
-    }
-  },
-  removeItem: (key: string): void => {
-    try {
-      localStorage.removeItem(key);
-    } catch (e) {
-      console.warn("Storage removal denied for key:", key, e);
-    }
-  }
-};
-
-const getDevAndPreprodUrls = () => {
-  const buildUrl = (import.meta as any).env?.VITE_APP_URL || "";
-  let devUrl = buildUrl;
-  let preUrl = buildUrl;
-
-  const realDevUrl = "https://ais-dev-szfco7srhypplt5m4keqex-53067259193.asia-east1.run.app";
-  const realPreUrl = "https://ais-pre-szfco7srhypplt5m4keqex-53067259193.asia-east1.run.app";
-
-  if (!buildUrl || buildUrl.includes(".pages.dev") || buildUrl.includes("localhost")) {
-    devUrl = realDevUrl;
-    preUrl = realPreUrl;
-  } else if (buildUrl.includes("-dev-")) {
-    preUrl = buildUrl.replace("-dev-", "-pre-");
-  } else if (buildUrl.includes("-pre-")) {
-    devUrl = buildUrl.replace("-pre-", "-dev-");
-  } else {
-    devUrl = realDevUrl;
-    preUrl = realPreUrl;
-  }
-  return { devUrl, preUrl };
-};
-
-const getApiUrl = (endpoint: string) => {
-  const isLocalWebview = 
-    !!(window as any).Capacitor ||
-    window.location.protocol === "capacitor:" || 
-    window.location.protocol === "file:" ||
-    window.location.origin?.includes("capacitor://");
-
-  const isCloudflarePages = typeof window !== "undefined" && window.location.hostname?.endsWith(".pages.dev");
-
-  const { devUrl, preUrl } = getDevAndPreprodUrls();
-  let isSeparatelyDeployed = isLocalWebview || isCloudflarePages;
-
-  if (!isSeparatelyDeployed && devUrl && window.location.origin) {
-    try {
-      const u1 = new URL(window.location.origin);
-      const u2 = new URL(devUrl);
-      if (u1.hostname !== u2.hostname && !u1.hostname.includes("127.0.0.1") && !u1.hostname.includes("localhost")) {
-        isSeparatelyDeployed = true;
-      }
-    } catch (e) {}
-  }
-
-  if (isSeparatelyDeployed) {
-    const storedUrl = safeStorage.getItem("mai_backend_url");
-    if (isValidBackendUrl(storedUrl) && (!storedUrl!.includes(".pages.dev") || storedUrl!.includes("8cd48335"))) {
-      return `${storedUrl!.trim().replace(/\/$/, "")}${endpoint}`;
-    }
-    const defaultBackup = "https://8cd48335.aiworkspace-f4d.pages.dev";
-    // Default fallback to the pre-configured backup server
-    safeStorage.setItem("mai_backend_url", defaultBackup);
-    return `${defaultBackup}${endpoint}`;
-  }
-
-  // Under normal browser environment, always use Relative path to handle dev/preprod URLs automatically and prevent CORS/stale storage.
-  return endpoint;
-};
-
-// Helper to remap standard endpoints to the fallback instance if connections fail
-const getFallbackUrl = (input: RequestInfo | URL): string => {
-  let urlStr = "";
-  if (typeof input === "string") {
-    urlStr = input;
-  } else if (input instanceof URL) {
-    urlStr = input.href;
-  } else if (input && typeof (input as any).url === "string") {
-    urlStr = (input as any).url;
-  }
-
-  const defaultBackup = "https://8cd48335.aiworkspace-f4d.pages.dev";
-  if (urlStr.startsWith("/")) {
-    return `${defaultBackup}${urlStr}`;
-  }
-  
-  try {
-    const parsed = new URL(urlStr);
-    return `${defaultBackup}${parsed.pathname}${parsed.search}`;
-  } catch (e) {
-    return urlStr.replace(/^https?:\/\/[^/]+/, defaultBackup);
-  }
-};
-
-// Safe fetch wrapper to automatically inject custom keys into headers securely and implement automatic Render failover
-const safeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-  let url = "";
-  if (typeof input === "string") {
-    url = input;
-  } else if (input instanceof URL) {
-    url = input.href;
-  } else if (input && typeof (input as any).url === "string") {
-    url = (input as any).url;
-  }
-
-  const injectKeys = (options?: RequestInit): RequestInit => {
-    if (!url.includes("/api/")) return options || {};
-    const customGeminiKey = safeStorage.getItem("mai_custom_gemini_key");
-    const customOpenRouterKey = safeStorage.getItem("mai_custom_openrouter_key");
-    if (!customGeminiKey && !customOpenRouterKey) return options || {};
-
-    const opCopy = options ? { ...options } : {};
-    const headersObj: Record<string, string> = {};
-    if (opCopy.headers) {
-      if (opCopy.headers instanceof Headers) {
-        opCopy.headers.forEach((val, key) => { headersObj[key] = val; });
-      } else if (Array.isArray(opCopy.headers)) {
-        for (const [key, val] of opCopy.headers) { headersObj[key] = val; }
-      } else {
-        Object.assign(headersObj, opCopy.headers);
-      }
-    }
-    if (customGeminiKey) headersObj["X-Gemini-Key"] = customGeminiKey.trim();
-    if (customOpenRouterKey) headersObj["X-OpenRouter-Key"] = customOpenRouterKey.trim();
-    opCopy.headers = headersObj;
-    return opCopy;
-  };
-
-  const finalInit = injectKeys(init);
-
-  try {
-    const response = await window.fetch(input, finalInit);
-    if (!response.ok && response.status >= 500) {
-      console.warn(`Primary endpoint failed with status ${response.status}. Initiating automatic backup failover...`);
-      const fallbackUrl = getFallbackUrl(input);
-      return await window.fetch(fallbackUrl, finalInit);
-    }
-    return response;
-  } catch (err) {
-    console.warn("Primary API connection failed. Initiating automatic backup failover to 8cd48335.aiworkspace-f4d.pages.dev...", err);
-    try {
-      const fallbackUrl = getFallbackUrl(input);
-      return await window.fetch(fallbackUrl, finalInit);
-    } catch (fallbackErr) {
-      console.error("Failover endpoint also failed:", fallbackErr);
-      throw err; // throw original connection error
-    }
-  }
-};
+import {getApiUrl, isValidBackendUrl, safeFetch, safeStorage} from "../utils/api";
 
 const getGridColsClass = (count: number) => {
   if (count === 1) return "grid-cols-1 max-w-2xl mx-auto";
@@ -254,6 +89,8 @@ interface WorkspaceProps {
   setPhysicsModeActive: (val: boolean) => void;
   userPasscode: string;
   setUserPasscode: (val: string) => void;
+  theme?: "dark" | "light";
+  setTheme?: (val: "dark" | "light") => void;
 }
 
 const customWorkflows: CustomWorkflow[] = [
@@ -327,436 +164,6 @@ Please formulate your prospective statement on this subject matter, directly reb
 5. **Proper Mathematical Display**: Make your answer extremely detailed and lengthy if it involves formulas. Write out equations in full, using proper LaTeX syntax (e.g. \\frac{numerator}{denominator}, \\sqrt{expression}) and fully explaining all subscripts and symbols.`;
 };
 
-const renderMathematicalFormula = (content: string) => {
-  let processed = content;
-
-  // 1. Resolve braced vector/hat/dot modifiers
-  processed = processed
-    .replace(/\\vec\{([^{}]+)\}/g, '<span class="relative inline-block font-bold select-all">$1<span class="absolute -top-1 left-0 right-0 text-[9px] font-normal leading-none block text-center">→</span></span>')
-    .replace(/\\hat\{([^{}]+)\}/g, '<span class="relative inline-block select-all">$1<span class="absolute -top-1 left-0 right-0 text-[10px] font-light leading-none block text-center">^</span></span>')
-    .replace(/\\dot\{([^{}]+)\}/g, '<span class="relative inline-block select-all">$1<span class="absolute -top-1.5 left-0 right-0 text-[10px] font-bold leading-none block text-center">.</span></span>')
-    .replace(/\\bar\{([^{}]+)\}/g, '<span class="overline select-all">$1</span>');
-
-  // 2. Resolve single-char vector/hat modifiers (e.g. \vec v or \hat n)
-  processed = processed
-    .replace(/\\vec\s*([a-zA-Z0-9_])/g, '<span class="relative inline-block font-bold select-all">$1<span class="absolute -top-1/2 left-0 right-0 text-[9px] font-normal leading-none block text-center">→</span></span>')
-    .replace(/\\hat\s*([a-zA-Z0-9_])/g, '<span class="relative inline-block select-all">$1<span class="absolute -top-1/2 left-0 right-0 text-[10px] font-light leading-none block text-center">^</span></span>')
-    .replace(/\\dot\s*([a-zA-Z0-9_])/g, '<span class="relative inline-block select-all">$1<span class="absolute -top-1.5 left-0 right-0 text-[10px] font-bold leading-none block text-center">.</span></span>');
-
-  // 3. Clean up \left and \right matrix delimiters
-  processed = processed
-    .replace(/\\left\s*\[/g, '<span class="text-cyan-400 font-bold font-serif text-[13px] scale-y-125 inline-block mx-0.5">[</span>')
-    .replace(/\\right\s*\]/g, '<span class="text-cyan-400 font-bold font-serif text-[13px] scale-y-125 inline-block mx-0.5">]</span>')
-    .replace(/\\left\s*\(/g, '<span class="text-cyan-400 font-light font-serif text-[13px] scale-y-125 inline-block mx-0.5">(</span>')
-    .replace(/\\right\s*\)/g, '<span class="text-cyan-400 font-light font-serif text-[13px] scale-y-125 inline-block mx-0.5">)</span>')
-    .replace(/\\left\s*\\\{/g, '<span class="text-cyan-400 font-light font-serif text-[13px] scale-y-125 inline-block mx-0.5">{</span>')
-    .replace(/\\right\s*\\\}/g, '<span class="text-cyan-400 font-light font-serif text-[13px] scale-y-125 inline-block mx-0.5">}</span>')
-    .replace(/\\left\s*\\\|/g, '<span class="text-cyan-400 font-light font-serif text-[13px] scale-y-125 inline-block mx-0.5">|</span>')
-    .replace(/\\right\s*\\\|/g, '<span class="text-cyan-400 font-light font-serif text-[13px] scale-y-125 inline-block mx-0.5">|</span>')
-    .replace(/\\left\b/g, "")
-    .replace(/\\right\b/g, "");
-
-  // 4. Superscript and Subscript curly brace stripping (recursive up to 4 layers)
-  for (let i = 0; i < 4; i++) {
-    processed = processed
-      .replace(/\^\{([^{}]+)\}/g, "<sup>$1</sup>")
-      .replace(/_\{([^{}]+)\}/g, "<sub>$1</sub>");
-  }
-
-  // 5. Standard Greek & Scientific Symbols
-  processed = processed
-    .replace(/\\omega/g, "ω")
-    .replace(/\\theta/g, "θ")
-    .replace(/\\pi/g, "π")
-    .replace(/\\mu/g, "μ")
-    .replace(/\\sigma/g, "σ")
-    .replace(/\\alpha/g, "α")
-    .replace(/\\beta/g, "β")
-    .replace(/\\gamma/g, "γ")
-    .replace(/\\rho/g, "ρ")
-    .replace(/\\lambda/g, "λ")
-    .replace(/\\Delta/g, "Δ")
-    .replace(/\\delta/g, "δ")
-    .replace(/\\epsilon/g, "ε")
-    .replace(/\\phi/g, "φ")
-    .replace(/\\psi/g, "ψ")
-    .replace(/\\eta/g, "η")
-    .replace(/\\tau/g, "τ")
-    .replace(/\\approx/g, "≈")
-    .replace(/\\neq/g, "≠")
-    .replace(/\\pm/g, "±")
-    .replace(/\\le/g, "≤")
-    .replace(/\\ge/g, "≥")
-    .replace(/\\infty/g, "∞")
-    .replace(/\\cdot/g, "·")
-    .replace(/\\times/g, "×")
-    .replace(/\\div/g, "÷")
-    .replace(/\\partial/g, "∂")
-    .replace(/\\nabla/g, "∇")
-    .replace(/\\int/g, "∫")
-    .replace(/\\sum/g, "Σ")
-    .replace(/\\sqrt/g, "√")
-    .replace(/\\hbar/g, "ħ")
-    .replace(/\\deg/g, "°")
-    .replace(/\\prod/g, "Π")
-    .replace(/\\oint/g, "∮");
-
-  // 5.5. Render mathematical factorials elegantly (e.g. n! or (n-k)!)
-  processed = processed
-    .replace(/([a-zA-Z0-9]+)!/g, '<span class="font-serif italic text-cyan-300">$1</span><span class="font-sans font-bold text-cyan-400">!</span>')
-    .replace(/\(([^()]+)\)!/g, '<span class="font-sans font-semibold text-cyan-300">($1)</span><span class="font-sans font-bold text-cyan-400">!</span>');
-
-  // 6. Inline index replacements - support factorials, subscripts, superscripts, brackets, and common operators
-  processed = processed
-    .replace(/([a-zA-Z0-9_ωθπμσαβγλΔδεφψηητ.()!+-]+)\^([a-zA-Z0-9_ωθπμσαβγλΔδεφψηητ.+\/()!+-]+)/g, "$1<sup>$2</sup>")
-    .replace(/([a-zA-Z0-9_ωθπμσαβγλΔδεφψηητ.()!+-]+)_([a-zA-Z0-9_ωθπμσαβγλΔδεφψηητ.+\/()!+-]+)/g, "$1<sub>$2</sub>");
-
-  // 7. Render text macros beautifully
-  processed = processed
-    .replace(/\\text\s*\{([^{}]+)\}/g, '<span class="font-sans normal-case select-all">$1</span>')
-    .replace(/\\mathrm\s*\{([^{}]+)\}/g, '<span class="font-sans select-all">$1</span>');
-
-  return <span className="font-serif italic select-all inline-block align-middle" dangerouslySetInnerHTML={{ __html: processed }} />;
-};
-
-const renderFractions = (text: string): React.ReactNode => {
-  const regex = /(?:\\|\/)(?:fract|frac)\{([^{}]+)\}\{([^{}]+)\}/g;
-  const matches = [...text.matchAll(regex)];
-  if (matches.length === 0) {
-    return renderMathematicalFormula(text);
-  }
-  const parts: React.ReactNode[] = [];
-  let lastIndex = 0;
-  matches.forEach((match, idx) => {
-    const matchIndex = match.index!;
-    if (matchIndex > lastIndex) {
-      parts.push(<span key={`t-${idx}`}>{renderFractions(text.substring(lastIndex, matchIndex))}</span>);
-    }
-    const numerator = match[1];
-    const denominator = match[2];
-    parts.push(
-      <span key={`f-${idx}`} className="inline-flex flex-col items-center justify-center align-middle mx-1.5 bg-slate-950/40 border border-slate-800/50 px-1 rounded-md text-[11px] leading-tight font-serif text-sky-305">
-        <span className="border-b border-sky-450/40 pb-0.5 px-1 block text-center min-w-[20px]">{renderFractions(numerator)}</span>
-        <span className="pt-0.5 px-1 block text-center min-w-[20px]">{renderFractions(denominator)}</span>
-      </span>
-    );
-    lastIndex = matchIndex + match[0].length;
-  });
-  if (lastIndex < text.length) {
-    parts.push(<span key="tail">{renderFractions(text.substring(lastIndex))}</span>);
-  }
-  return <>{parts}</>;
-};
-
-const renderFormulasBlock = (text: string, onSyncParam?: (p: string, v: number) => void): React.ReactNode => {
-  const formulaRegex = /(?:\\|\/)?formula\{([\s\S]*?)\}/g;
-  const matches = [...text.matchAll(formulaRegex)];
-  
-  const highlightTelemetry = (rawText: string) => {
-    if (!onSyncParam) return renderFractions(rawText);
-    
-    // Scan for numbers followed by physical units
-    const telemetryRegex = /(\b\d+(?:\.\d+)?\s*(?:km|m\/s)\b)/gi;
-    const pieces = rawText.split(telemetryRegex);
-    if (pieces.length === 1) {
-      return renderFractions(rawText);
-    }
-    
-    return pieces.map((piece, pIdx) => {
-      const match = piece.match(/^(\d+(?:\.\d+)?)\s*(km|m\/s)$/i);
-      if (match) {
-        const val = parseFloat(match[1]);
-        const unit = match[2].toLowerCase();
-        
-        if (unit === "km" && val >= 150 && val <= 500) {
-          return (
-            <button
-              key={`teleport-alt-${pIdx}`}
-              type="button"
-              onClick={() => onSyncParam("altitude", val)}
-              className="inline-flex items-center gap-1 mx-0.5 px-2 py-0.5 rounded-md border border-cyan-500/40 bg-cyan-950/40 text-[10.5px] font-mono font-bold text-cyan-300 hover:bg-cyan-500/20 active:scale-95 transition-all cursor-pointer leading-none"
-              title="Click to Teleport this state to the Simulation Engine!"
-            >
-              <span>{val} km</span>
-              <span className="text-[9px] text-cyan-400">⚡ Teleport</span>
-            </button>
-          );
-        } else if (unit === "m/s" && val >= 2500 && val <= 4500) {
-          return (
-            <button
-              key={`teleport-speed-${pIdx}`}
-              type="button"
-              onClick={() => onSyncParam("approachSpeed", val)}
-              className="inline-flex items-center gap-1 mx-0.5 px-2 py-0.5 rounded-md border border-emerald-500/40 bg-emerald-950/40 text-[10.5px] font-mono font-bold text-emerald-300 hover:bg-emerald-500/20 active:scale-95 transition-all cursor-pointer leading-none"
-              title="Click to Teleport this state to the Simulation Engine!"
-            >
-              <span>{val} m/s</span>
-              <span className="text-[9px] text-emerald-400">⚡ Teleport</span>
-            </button>
-          );
-        }
-      }
-      return renderFractions(piece);
-    });
-  };
-
-  if (matches.length === 0) {
-    return highlightTelemetry(text);
-  }
-  const parts: React.ReactNode[] = [];
-  let lastIndex = 0;
-  matches.forEach((match, idx) => {
-    const matchIndex = match.index!;
-    if (matchIndex > lastIndex) {
-      parts.push(<span key={`pre-${idx}`}>{highlightTelemetry(text.substring(lastIndex, matchIndex))}</span>);
-    }
-    const formulaContent = match[1];
-    parts.push(
-      <div key={`blk-${idx}`} className="my-4 p-5 rounded-2xl border border-blue-500/40 bg-[#080d1e] shadow-[0_0_30px_rgba(59,130,246,0.2)] select-all transition-all hover:bg-[#0b132c]/90 flex flex-col items-center justify-center text-center relative overflow-hidden group">
-        <div className="absolute top-2 left-4 text-[8px] font-mono text-blue-450 tracking-wider uppercase font-extrabold select-none">
-          ⚛️ UNIFIED SCIENTIFIC EQUATION STATE
-        </div>
-        <div className="text-[16px] leading-relaxed text-blue-105 mt-2.5 font-serif font-extrabold tracking-wide">
-          {renderFractions(formulaContent)}
-        </div>
-      </div>
-    );
-    lastIndex = matchIndex + match[0].length;
-  });
-  if (lastIndex < text.length) {
-    parts.push(<span key="tail-blk">{highlightTelemetry(text.substring(lastIndex))}</span>);
-  }
-  return <>{parts}</>;
-};
-
-const renderFormattedConsensusText = (
-  text: string, 
-  isPhysics: boolean,
-  onSyncParam?: (paramName: string, paramValue: number) => void
-) => {
-  if (!text) return null;
-  const codeBlockRegex = /(```[\s\S]*?```)/g;
-  const segments = text.split(codeBlockRegex);
-
-  return segments.map((seg, idx) => {
-    if (seg.startsWith("```")) {
-      const lines = seg.split("\n");
-      const firstLine = lines[0];
-      const match = firstLine.match(/```(\w*)/);
-      const language = match ? match[1] : "code";
-      const codeContent = lines.slice(1, lines.length - 1).join("\n");
-
-      return (
-        <div key={`codeblock-${idx}`} className="my-4 rounded-xl border border-gray-800 bg-slate-950 overflow-hidden font-mono text-[11.5px] leading-relaxed shadow-lg text-left">
-          <div className="flex items-center justify-between px-3.5 py-2 bg-slate-900 border-b border-gray-850 text-[10px] text-gray-500 uppercase tracking-widest font-mono">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-blue-500" />
-              {language || "code"}
-            </span>
-            <button 
-              onClick={() => navigator.clipboard.writeText(codeContent)}
-              className="hover:text-white transition-colors cursor-pointer"
-              type="button"
-            >
-              Copy Code
-            </button>
-          </div>
-          <pre className="p-4 overflow-x-auto text-blue-200">
-            <code>{codeContent}</code>
-          </pre>
-        </div>
-      );
-    }
-
-    const mathBlockRegex = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\])/g;
-    const mathSegments = seg.split(mathBlockRegex);
-
-    return (
-      <div key={`textsegment-${idx}`} className="space-y-2">
-        {mathSegments.map((mathSeg, mIdx) => {
-          const isBlockMath = mathSeg.startsWith("$$") || mathSeg.startsWith("\\[");
-          if (isBlockMath) {
-            let mathContent = "";
-            if (mathSeg.startsWith("$$")) {
-              mathContent = mathSeg.substring(2, mathSeg.length - 2);
-            } else {
-              mathContent = mathSeg.substring(2, mathSeg.length - 2);
-            }
-            mathContent = mathContent.trim();
-            return (
-              <div key={`mathblock-${idx}-${mIdx}`} className="my-4 p-5 rounded-2xl border border-cyan-500/20 bg-[#04081c]/90 text-center relative overflow-hidden select-all font-mono group">
-                <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-cyan-400" />
-                <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-cyan-400" />
-                <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-cyan-400" />
-                <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-cyan-400" />
-                
-                <div className="text-[13px] md:text-[14px] font-bold text-cyan-400 tracking-wide select-all">
-                  {renderFractions(mathContent)}
-                </div>
-              </div>
-            );
-          }
-
-          const parseInline = (linePart: string) => {
-            const inlineMathRegex = /(\$[\s\S]*?\$|\\\(.*?\\\))/g;
-            const inlineSegments = linePart.split(inlineMathRegex);
-
-            return inlineSegments.map((inlineSeg, inlineIdx) => {
-              const isInlineMath = inlineSeg.startsWith("$") || inlineSeg.startsWith("\\(");
-              if (isInlineMath) {
-                let mathExpr = "";
-                if (inlineSeg.startsWith("$")) {
-                  mathExpr = inlineSeg.substring(1, inlineSeg.length - 1);
-                } else {
-                  mathExpr = inlineSeg.substring(2, inlineSeg.length - 2);
-                }
-                return (
-                  <span key={`inline-math-${inlineIdx}`} className="inline-block bg-cyan-950/20 border border-cyan-950 px-1 py-0.5 rounded text-cyan-300 font-semibold font-serif text-[11px] mx-0.5 align-middle select-all">
-                    {renderFractions(mathExpr)}
-                  </span>
-                );
-              }
-
-              const codeParts = inlineSeg.split(/`([^`\n]+)`/g);
-              return codeParts.map((part, cIdx) => {
-                if (cIdx % 2 === 1) {
-                  return (
-                    <code key={`code-${inlineIdx}-${cIdx}`} className="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-sky-400 text-[11px] font-mono font-semibold">
-                      {part}
-                    </code>
-                  );
-                }
-                
-                const boldParts = part.split(/\*\*([\s\S]*?)\*\*/g);
-                return boldParts.map((bPart, bIdx) => {
-                  if (bIdx % 2 === 1) {
-                    return <strong key={`bold-${inlineIdx}-${cIdx}-${bIdx}`} className="font-extrabold text-white">{bPart}</strong>;
-                  }
-                  const italicParts = bPart.split(/\*([\s\S]*?)\*/g);
-                  return italicParts.map((iPart, iIdx) => {
-                    if (iIdx % 2 === 1) {
-                      return <em key={`italic-${inlineIdx}-${cIdx}-${bIdx}-${iIdx}`} className="italic text-gray-200">{iPart}</em>;
-                    }
-                    return renderFormulasBlock(iPart, onSyncParam);
-                  });
-                });
-              });
-            });
-          };
-
-          const lines = mathSeg.split("\n");
-          return (
-            <div key={`textBlock-${idx}-${mIdx}`} className="text-left select-text">
-              {lines.map((line, lIdx) => {
-                if (!line.trim()) {
-                  return <div key={`empty-${lIdx}`} className="h-3" />;
-                }
-
-                const hMatch = line.match(/^(#{1,6})\s+(.*)$/);
-                if (hMatch) {
-                  const level = hMatch[1].length;
-                  const content = hMatch[2];
-                  const formatted = parseInline(content);
-                  if (level === 1) return <h1 key={`h1-${lIdx}`} className="text-base font-black text-white tracking-tight mt-5 mb-2 font-display border-b border-gray-800 pb-1.5">{formatted}</h1>;
-                  if (level === 2) return <h2 key={`h2-${lIdx}`} className="text-sm font-extrabold text-zinc-100 tracking-tight mt-4 mb-2 font-display">{formatted}</h2>;
-                  return <h3 key={`h3-${lIdx}`} className="text-xs font-bold text-zinc-200 mt-3.5 mb-1.5 font-display">{formatted}</h3>;
-                }
-
-                if (line.trim().startsWith("* ") || line.trim().startsWith("- ")) {
-                  const bulletText = line.trim().substring(2);
-                  return (
-                    <div key={`bullet-${lIdx}`} className="flex items-start space-x-2 ml-4 my-1.5 font-sans leading-relaxed text-zinc-300 text-left">
-                      <span className={`${isPhysics ? "text-blue-400" : "text-emerald-400"} mt-2 shrink-0 select-none text-[8px]`}>●</span>
-                      <span className="flex-grow">{parseInline(bulletText)}</span>
-                    </div>
-                  );
-                }
-
-                return <div key={`p-${lIdx}`} className="leading-relaxed my-2 text-zinc-250 font-sans text-left">{parseInline(line)}</div>;
-              })}
-            </div>
-          );
-        })}
-      </div>
-    );
-  });
-};
-
-const academicProfiles = [
-  {
-    name: "The Classical Academic (Nelson Veras, M.Ed.)",
-    focus: "Introductory Ideal Linear Models",
-    guideline: "Explain the ideal Circular Orbital Velocity v = \\sqrt{\\mu / r} Newtonian kinematic baseline. Advocate for clean, simplified textbook approaches.",
-    formula: "v_{orbit} = \\sqrt{\\frac{\\mu}{r}}"
-  },
-  {
-    name: "The Systems & Industrial Engineer (Marcus Sterling, P.E.)",
-    focus: "Continuous Mass & Thrust Efficiency",
-    guideline: "Address trajectory delta-V impulses, mass-flow rate propellant budgets, thrust scheduling tolerances, and engineering safety margins.",
-    formula: "Trajectory Delta-V Impulse Budgets"
-  },
-  {
-    name: "The Mechanical Systems Theorist (Dr. Clara Mercer)",
-    focus: "Precision Physical Constants",
-    guideline: "Argue that the ab-initio precision of planetary gravitational elements (GM and G) sets the mathematical boundaries for precision.",
-    formula: "Planetary Wave States"
-  },
-  {
-    name: "The Solid-State/Hardware Architect (Dr. Jun-Ho Park)",
-    focus: "Thermal stress & G-force tolerance",
-    guideline: "Focus on thermal loading of nozzle components during the impulsive burn and structural stress tolerances of hardware mounts.",
-    formula: "Stress/Strain Trajectory Projections"
-  },
-  {
-    name: "The Theoretical Physicist (Dr. Sean O'Connor)",
-    focus: "Relativistic Flow & Metric Invariance",
-    guideline: "Explain Newtonian gravitation bounds on Mars with relativistic frame-dragging limits (showing they are negligible but mathematically satisfying).",
-    formula: "r_{effective} = r + \\Delta r_{relativistic}"
-  },
-  {
-    name: "The Empirical Researcher (Dr. Elena Rostova)",
-    focus: "Observational Geopotential Corrections",
-    guideline: "Analyze planetary surface oblation, J2 harmonics gravity perturbations, and empirical orbital telemetry drift.",
-    formula: "J_2 Geopotential Corrections"
-  },
-  {
-    name: "The Cryogenic Specialist (Dr. Yuki Tanaka)",
-    focus: "Thermodynamic heat-shield dispersion",
-    guideline: "Focus on liquid fuel cryogenic vapor pressures, nozzle throttling mechanics, and specific impulse (Isp = 310s) gas flows.",
-    formula: "Nozzle Gas Vent Kinematics"
-  },
-  {
-    name: "The Applied Bio-Systems Practitioner (Dr. Amara Diallo)",
-    focus: "Closed-loop biosphere & Hydro-slosh safety",
-    guideline: "Detail the deceleration effects on life-support systems, G-force impact on crew, and fluid sloshing in nutrient reservoirs.",
-    formula: "Hydro-slosh fluid inertia bounds"
-  },
-  {
-    name: "The Classical Mathematical Modeler (Prof. Alan Vance)",
-    focus: "PDE Keplerian Continuum Trajectories",
-    guideline: "Analyse boundary Keplerian continuum orbits using the Vis-Viva equation (v^2 = \\mu(2/r - 1/a)) to establish orbital insertion formulas.",
-    formula: "Vis-Viva Continuum Trajectory"
-  },
-  {
-    name: "The Micro-Scale Harmonic Specialist (Dr. Chloe Liang)",
-    focus: "Structural strut vibration resonance",
-    guideline: "Address high-frequency thruster acoustic vibration decoupling, and how to preserve signal stability with structural dampening.",
-    formula: "Structural Strut Harmonic Ratios"
-  },
-  {
-    name: "The Environmental Climatologist (Dr. Sarah Jenkins)",
-    focus: "Atmospheric Density Exponential Decay",
-    guideline: "Evaluate atmospheric drag effects at 200 km, scale heights, and thermospheric density variations causing non-uniform decays.",
-    formula: "Atmospheric Density Exponential Decay"
-  },
-  {
-    name: "The Process Efficiency Developer (Leo Dubois)",
-    focus: "Batch Delta-V Compiling",
-    guideline: "Discuss packing these solutions into single-threaded, sub-10ms numerical math kernels for low latency operational upload.",
-    formula: "Thread-Safe Delta-V Matrix Parser"
-  }
-];
-
 export default function Workspace({ 
   onBack, 
   models, 
@@ -765,11 +172,24 @@ export default function Workspace({
   physicsModeActive,
   setPhysicsModeActive,
   userPasscode,
-  setUserPasscode
+  setUserPasscode,
+  theme = "dark",
+  setTheme
 }: WorkspaceProps) {
   const [promptInput, setPromptInput] = useState("");
   const [activeWorkflowId, setActiveWorkflowId] = useState("none");
   const [enhancing, setEnhancing] = useState(false);
+
+  // Modals state for Feature Suite
+  const [isTokenBudgetOpen, setIsTokenBudgetOpen] = useState(false);
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const [isHistoryDrawerOpen, setIsHistoryDrawerOpen] = useState(false);
+  const [isPersonaModalOpen, setIsPersonaModalOpen] = useState(false);
+  const [isScheduledTasksOpen, setIsScheduledTasksOpen] = useState(false);
+  const [isPluginsModalOpen, setIsPluginsModalOpen] = useState(false);
+  const [isAstraVoiceOpen, setIsAstraVoiceOpen] = useState(false);
+  const [activePersona, setActivePersona] = useState<CustomPersona | null>(null);
+  const [pendingPromptToSend, setPendingPromptToSend] = useState<string | null>(null);
 
   // sessions & Database state management
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -817,14 +237,14 @@ export default function Workspace({
     let finalTalkers: any[] = [];
     if (physicsModeActive) {
       // Build exactly 12 talkers from the models array (re-utilizing by index if size < 12)
-      const baseModels = models.filter(m => m.id !== "claude-fable-5");
+      const baseModels = models.filter(m => m.id !== "glm-5-2");
       const listToUse = baseModels.length > 0 ? baseModels : models;
       for (let i = 0; i < 12; i++) {
         finalTalkers.push(listToUse[i % listToUse.length]);
       }
     } else {
-      const talkers = activeModels.filter(m => m.id !== "claude-fable-5").slice(0, 12);
-      const fallbackTalkers = models.filter(m => m.id !== "claude-fable-5").slice(0, 12);
+      const talkers = activeModels.filter(m => m.id !== "glm-5-2").slice(0, 12);
+      const fallbackTalkers = models.filter(m => m.id !== "glm-5-2").slice(0, 12);
       finalTalkers = talkers.length > 0 ? talkers : fallbackTalkers;
     }
 
@@ -971,7 +391,7 @@ As the Orchestrator, you must:
 3. Outline key compromises, consensus pillars, and actionable conclusions.
 4. Present a highly structured, polished, and executive-grade layout.`;
 
-    const fusionModelId = "claude-fable-5";
+    const fusionModelId = "glm-5-2";
 
     try {
       const response = await safeFetch(getApiUrl("/api/chat"), {
@@ -1640,10 +1060,10 @@ We have compiled the structural results of the 12-stage roundtable. The combined
       { id: "c-tether", label: "Electrodynamic Tether", relations: [{ agent: "model-creative", rel: "supports" as const }, { agent: "model-pragmatic", rel: "contradicts" as const }] },
       { id: "c-demise", label: "Design-for-Demise treaty", relations: [{ agent: "model-empathetic", rel: "supports" as const }, { agent: "model-strategic", rel: "quantifies" as const }] }
     ] : [
-      { id: "c-bigo", label: "Algorithmic Big-O Complexity", relations: [{ agent: "deepseek-r1", rel: "quantifies" as const }] },
-      { id: "c-threads", label: "Sandbox Thread safety", relations: [{ agent: "gpt-4o", rel: "supports" as const }] },
-      { id: "c-websocket", label: "WebSocket frame parse", relations: [{ agent: "qwen-coder", rel: "supports" as const }] },
-      { id: "c-memory", label: "Heap Leak bounds", relations: [{ agent: "qwen-coder", rel: "supports" as const }, { agent: "deepseek-r1", rel: "refutes" as const }] }
+      { id: "c-bigo", label: "Algorithmic Big-O Complexity", relations: [{ agent: "deepseek-v4-pro", rel: "quantifies" as const }] },
+      { id: "c-threads", label: "Sandbox Thread safety", relations: [{ agent: "qwen-2-5-72b", rel: "supports" as const }] },
+      { id: "c-websocket", label: "WebSocket frame parse", relations: [{ agent: "kimi-k2-7", rel: "supports" as const }] },
+      { id: "c-memory", label: "Heap Leak bounds", relations: [{ agent: "kimi-k2-7", rel: "supports" as const }, { agent: "deepseek-v4-pro", rel: "refutes" as const }] }
     ];
 
     concepts.forEach((c, i) => {
@@ -1704,7 +1124,7 @@ We have compiled the structural results of the 12-stage roundtable. The combined
 
   // Dynamic status tabs
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<"workflows" | "modes" | "code" | "image" | "document" | "audio" | "vfx" | "history" | "cartography">("workflows");
+  const [activeTab, setActiveTab] = useState<"workflows" | "modes" | "code" | "image" | "document" | "audio" | "vfx" | "history" | "cartography" | "ops" | "more">("workflows");
   const [vfxSubTab, setVfxSubTab] = useState<"specs" | "overrides">("specs");
   const [activePillar, setActivePillar] = useState<number>(1);
 
@@ -1791,9 +1211,9 @@ We have compiled the structural results of the 12-stage roundtable. The combined
   // Mobile Layout Configuration states
   const [isMobile, setIsMobile] = useState(false);
   const [mobileLayout, setMobileLayout] = useState<"stack" | "tabs" | "split">("stack");
-  const [selectedMobileModelId, setSelectedMobileModelId] = useState("deepseek-r1");
-  const [splitModelId1, setSplitModelId1] = useState("deepseek-r1");
-  const [splitModelId2, setSplitModelId2] = useState("qwen-coder");
+  const [selectedMobileModelId, setSelectedMobileModelId] = useState("glm-5-2");
+  const [splitModelId1, setSplitModelId1] = useState("glm-5-2");
+  const [splitModelId2, setSplitModelId2] = useState("kimi-k2-7");
 
   // Dynamic Real-time Engine Telemetry State
   const [telemetryFps, setTelemetryFps] = useState<number>(120);
@@ -1839,7 +1259,7 @@ We have compiled the structural results of the 12-stage roundtable. The combined
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       } catch (e) {}
     }
-    return ["deepseek-r1", "qwen-coder", "llama-3-3", "gpt-4-5", "phi-4", "command-r-plus"];
+    return ["glm-5-2", "kimi-k2-7", "deepseek-v4-pro", "phi-4-mini", "qwen-2-5-72b", "qwen-3-6-27b"];
   });
 
   const [layoutMode, setLayoutMode] = useState<"grid" | "side-by-side">("grid");
@@ -2003,102 +1423,17 @@ We have compiled the structural results of the 12-stage roundtable. The combined
     }
   };
 
-  // Dynamic API server sync states
-  const [backendUrl, setBackendUrl] = useState(() => {
-    const isLocalWebview = 
-      !!(window as any).Capacitor ||
-      window.location.protocol === "capacitor:" || 
-      window.location.protocol === "file:" ||
-      window.location.origin?.includes("capacitor://");
-
-    const isCloudflarePages = typeof window !== "undefined" && window.location.hostname?.endsWith(".pages.dev");
-
-    const { devUrl } = getDevAndPreprodUrls();
-    let isSeparatelyDeployed = isLocalWebview || isCloudflarePages;
-
-    if (!isSeparatelyDeployed && devUrl && window.location.origin) {
-      try {
-        const u1 = new URL(window.location.origin);
-        const u2 = new URL(devUrl);
-        if (u1.hostname !== u2.hostname && !u1.hostname.includes("127.0.0.1") && !u1.hostname.includes("localhost")) {
-          isSeparatelyDeployed = true;
-        }
-      } catch (e) {}
-    }
-
-    if (isSeparatelyDeployed) {
-      const stored = safeStorage.getItem("mai_backend_url");
-      if (isValidBackendUrl(stored) && (!stored!.includes(".pages.dev") || stored!.includes("8cd48335"))) {
-        return stored!;
-      }
-      const defaultBackup = "https://8cd48335.aiworkspace-f4d.pages.dev";
-      safeStorage.setItem("mai_backend_url", defaultBackup);
-      return defaultBackup;
-    }
-    return window.location.origin || "";
-  });
   const [serverStatus, setServerStatus] = useState<"checking" | "online" | "offline">("checking");
-  const [showConfig, setShowConfig] = useState(false);
-  const [customUrlInput, setCustomUrlInput] = useState(backendUrl);
-
-  // Automatically save browser's active location on initialization
   useEffect(() => {
-    const isLocalWebview = 
-      !!(window as any).Capacitor ||
-      window.location.protocol === "capacitor:" || 
-      window.location.protocol === "file:" ||
-      window.location.origin?.includes("capacitor://");
-    
-    const isCloudflarePages = typeof window !== "undefined" && window.location.hostname?.endsWith(".pages.dev");
-
-    const { devUrl } = getDevAndPreprodUrls();
-    let isSeparatelyDeployed = isLocalWebview || isCloudflarePages;
-
-    if (!isSeparatelyDeployed && devUrl && window.location.origin) {
-      try {
-        const u1 = new URL(window.location.origin);
-        const u2 = new URL(devUrl);
-        if (u1.hostname !== u2.hostname && !u1.hostname.includes("127.0.0.1") && !u1.hostname.includes("localhost")) {
-          isSeparatelyDeployed = true;
-        }
-      } catch (e) {}
-    }
-
-    if (!isSeparatelyDeployed && window.location.origin) {
-      safeStorage.setItem("mai_backend_url", window.location.origin);
-      setBackendUrl(window.location.origin);
-    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    safeFetch("/api/health", {signal: controller.signal, cache: "no-store"})
+      .then(async response => setServerStatus(response.ok && (await response.json()).status === "ok" ? "online" : "offline"))
+      .catch(() => setServerStatus("offline"))
+      .finally(() => clearTimeout(timeout));
+    return () => { clearTimeout(timeout); controller.abort(); };
   }, []);
 
-  // Update backend url in storage and verify health status with cold-start tolerance
-  useEffect(() => {
-    safeStorage.setItem("mai_backend_url", backendUrl);
-    setCustomUrlInput(backendUrl);
-    
-    setServerStatus("checking");
-    const controller = new AbortController();
-    // 15 seconds timeout to allow for Cloud Run scale-to-zero cold starts to boot
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-    safeFetch(`${backendUrl.replace(/\/$/, "")}/api/health`, { 
-      method: "GET",
-      signal: controller.signal 
-    })
-      .then(res => res.json())
-      .then(data => {
-        clearTimeout(timeoutId);
-        if (data && (data.status === "ok" || data.time)) {
-          setServerStatus("online");
-        } else {
-          setServerStatus("offline");
-        }
-      })
-      .catch((err) => {
-        clearTimeout(timeoutId);
-        console.warn("Sync: Health check offline standard response:", err);
-        setServerStatus("offline");
-      });
-  }, [backendUrl]);
 
   const gridEndRef = useRef<HTMLDivElement>(null);
 
@@ -2239,9 +1574,11 @@ We have compiled the structural results of the 12-stage roundtable. The combined
       });
 
       if (!response.ok) {
-        throw new Error(`Server returned error code: ${response.status}`);
+        const payload = await response.json().catch(() => null);
+        throw new Error(typeof payload?.error === "string" ? payload.error : "Chat temporarily unavailable. Try again.");
       }
 
+      setServerStatus("online");
       setResponses(prev => ({
         ...prev,
         [modelId]: { modelId, content: "", status: "streaming" }
@@ -2350,16 +1687,10 @@ We have compiled the structural results of the 12-stage roundtable. The combined
     const history = chatHistories[modelId] || [];
     if (history.length === 0) return;
 
-    // Find the last user message to use as prompt
-    let lastUserPrompt = "";
-    for (let i = history.length - 1; i >= 0; i--) {
-      if (history[i].role === "user") {
-        lastUserPrompt = history[i].content;
-        break;
-      }
-    }
-
-    if (!lastUserPrompt) return;
+    let lastPromptIndex = history.length - 1;
+    while (lastPromptIndex >= 0 && history[lastPromptIndex].role !== "user") lastPromptIndex--;
+    if (lastPromptIndex < 0 || ["loading", "streaming"].includes(responses[modelId]?.status)) return;
+    const lastUserPrompt = history[lastPromptIndex].content;
 
     // Set ONLY this model to loading
     setResponses(prev => ({
@@ -2368,7 +1699,8 @@ We have compiled the structural results of the 12-stage roundtable. The combined
     }));
 
     // Filter out the last answers of assistant to restart context clean
-    const cleanHistory = history.filter((v, idx) => idx < history.length - 1);
+    const cleanHistory = history.slice(0, lastPromptIndex + 1);
+    setChatHistories(prev => ({...prev, [modelId]: cleanHistory}));
     await streamModelResponse(modelId, lastUserPrompt, cleanHistory);
   };
 
@@ -2542,7 +1874,7 @@ We have compiled the structural results of the 12-stage roundtable. The combined
     reader.readAsText(file);
   };
 
-  // Dual-stage multi-model Code Synthesis with Claude!
+  // Multi-model Swarm Code/Logic Synthesis
   const handleCodeSynthesis = async () => {
     const prompt = codePromptInput.trim();
     if (!prompt) return;
@@ -2553,16 +1885,32 @@ We have compiled the structural results of the 12-stage roundtable. The combined
     setClaudeUnifiedResult("");
     setClaudeLoading(false);
 
-    // Prepare loading status for each active model
+    // Prepare loading status for each active model in the swarm
     const initialLoading: Record<string, "idle" | "running" | "done" | "failed"> = {};
     activeModels.forEach(m => {
       initialLoading[m.id] = "running";
     });
     setFleetLoading(initialLoading);
 
-    const obtainedDrafts: Record<string, string> = {};
+    let levelSuffix = "";
+    if (feedingLevel >= 9) {
+      levelSuffix += "\n- Big-O analysis: verify that algorithms run in optimal complexity bounds, reducing nested iterations and checking memory leak prevention.";
+    }
+    if (feedingLevel >= 10) {
+      levelSuffix += "\n- Boundary constraints logic: implement robust protections for null values, empty array buffers, high numeric limits, and custom descriptive error blocks.";
+    }
+    if (feedingLevel >= 11) {
+      levelSuffix += "\n- Thread safety and resource guards: verify concurrency safety mechanisms, lock status, heap cached arrays constraints, and memory limits.";
+    }
+    if (feedingLevel >= 12) {
+      levelSuffix += "\n- Swarm cross-examination consensus: fully reconcile competing logical suggestions, implementing maximum depth code comments and modular typing definitions.";
+    }
 
-    // 1. Fire queries to ALL selected models concurrently!
+    const synthesisPrompt = `Act as a Senior Systems Architect and Software Specialist.
+Task: "${prompt}".
+Produce a clean, production-grade implementation, architectural layout, and validation rules.${levelSuffix}`;
+
+    // Fire queries to ALL selected swarm models concurrently (including Claude if selected in activeModels)
     const draftPromises = activeModels.map(async (model) => {
       try {
         const response = await safeFetch(getApiUrl("/api/chat"), {
@@ -2570,13 +1918,13 @@ We have compiled the structural results of the 12-stage roundtable. The combined
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             modelId: model.id,
-            prompt: `Produce a drafting template, pseudo-code ideas, or specific layout snippets to solve this coding task: "${prompt}". Focus strictly on engineering snippets and validations.`,
+            prompt: synthesisPrompt,
             history: []
           })
         });
 
         if (!response.ok) {
-          throw new Error(`Draft failed: status ${response.status}`);
+          throw new Error(`Synthesis failed: status ${response.status}`);
         }
 
         const reader = response.body?.getReader();
@@ -2611,103 +1959,15 @@ We have compiled the structural results of the 12-stage roundtable. The combined
           }
         }
         
-        obtainedDrafts[model.id] = draftText;
         setFleetLoading(prev => ({ ...prev, [model.id]: "done" }));
       } catch (err) {
-        console.error(`Fleet draft error for ${model.id}:`, err);
+        console.error(`Swarm synthesis error for ${model.id}:`, err);
         setFleetLoading(prev => ({ ...prev, [model.id]: "failed" }));
       }
     });
 
     await Promise.allSettled(draftPromises);
-
-    // 2. Synthesize with Claude!
-    setCompositeState("claude-refining");
-    setClaudeLoading(true);
-
-    try {
-      let draftCompilations = "";
-      activeModels.forEach(m => {
-        const draft = obtainedDrafts[m.id];
-        if (draft) {
-          draftCompilations += `\n--- DRAFT FROM ${m.name} ---\n${draft}\n`;
-        }
-      });
-
-      let moduleFocusInstruction = "";
-      if (feedingLevel >= 9) {
-        moduleFocusInstruction += "\n- Big-O analysis: verify that algorithms run in optimal complexity bounds, reducing nested iterations and checking memory leak prevention.";
-      }
-      if (feedingLevel >= 10) {
-        moduleFocusInstruction += "\n- Boundary constraints logic: implement robust protections for null values, empty array buffers, high numeric limits, and custom descriptive error blocks.";
-      }
-      if (feedingLevel >= 11) {
-        moduleFocusInstruction += "\n- Thread safety and resource guards: verify concurrency safety mechanisms, lock status, heap cached arrays constraints, and memory limits.";
-      }
-      if (feedingLevel >= 12) {
-        moduleFocusInstruction += "\n- Full-Fleet cross examination consensus: fully reconcile competing logical suggestions from all drafts, implementing maximum depth code comments and perfect modular typing definitions.";
-      }
-
-      const finalClaudePrompt = `Act as the Lead Software Architect. The user requested: "${prompt}".
-To accelerate your design, our model fleet has drafted separate architectural layouts and key pseudo-code slices:
-${draftCompilations || "No drafts completed successfully."}
-
-Review, reconcile, expand, and synthesize these inputs into a premium, world-class production-ready software module in the requested language.
-Please adhere strictly to the following parameters configured for information feeding level ${feedingLevel}:${moduleFocusInstruction || "\n- Standard syntax and parsing validation."}
-
-Optimize carefully for memory, safety, absolute completeness, and detailed comments. Deliver ONLY the final completed clean master implementation.`;
-
-      const response = await safeFetch(getApiUrl("/api/chat"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          modelId: isMasterCodeModeActive ? "claude-fable-5" : "claude-coder", // Will target Anthropic Claude
-          prompt: finalClaudePrompt,
-          history: []
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error(`Claude synthesis failed with status ${response.status}`);
-      }
-
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder("utf-8");
-      if (!reader) throw new Error("Null Claude body reader");
-
-      let finalClaudeText = "";
-      let buffer = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith("data: ") && trimmed !== "data: [DONE]") {
-            try {
-              const frame = JSON.parse(trimmed.slice(6));
-              if (frame.text) {
-                finalClaudeText += frame.text;
-                setClaudeUnifiedResult(finalClaudeText);
-              }
-            } catch (e) {}
-          }
-        }
-      }
-
-      setCompositeState("completed");
-    } catch (err: any) {
-      console.error("Claude synthesis error:", err);
-      setCodeError(err.message || "Failed during Claude lead synthesis phase.");
-      setCompositeState("error");
-    } finally {
-      setClaudeLoading(false);
-    }
+    setCompositeState("completed");
   };
 
   // Handle Voice Dictation transcription simulation
@@ -2734,14 +1994,18 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
   };
 
   return (
-    <div className={`min-h-screen transition-all duration-700 text-white font-sans relative flex w-full overflow-hidden ${
-      physicsModeActive
-        ? "bg-[#020512] selection:bg-cyan-500/40 selection:text-white"
-        : isMasterCodeModeActive
-          ? "bg-[#0b0602] selection:bg-amber-500/40 selection:text-white"
-          : isCodeModeActive 
-            ? "bg-[#06030e] selection:bg-purple-500/40 selection:text-white" 
-            : "bg-[#07090e] selection:bg-emerald-500/30"
+    <div className={`min-h-screen transition-all duration-700 font-sans relative flex w-full overflow-hidden ${
+      theme === "light"
+        ? "bg-slate-50 text-slate-800 selection:bg-cyan-100 selection:text-slate-900"
+        : `text-white ${
+            physicsModeActive
+              ? "bg-[#020512] selection:bg-cyan-500/40 selection:text-white"
+              : isMasterCodeModeActive
+                ? "bg-[#0b0602] selection:bg-amber-500/40 selection:text-white"
+                : isCodeModeActive 
+                  ? "bg-[#06030e] selection:bg-purple-500/40 selection:text-white" 
+                  : "bg-[#07090e] selection:bg-emerald-500/30"
+          }`
     }`}>
       
       {/* Simulation Synchronization teleport indicator badge */}
@@ -2823,6 +2087,14 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
           isSidebarOpen={isSidebarOpen}
           setIsSidebarOpen={setIsSidebarOpen}
           activeModels={activeModels}
+          theme={theme}
+          setTheme={setTheme}
+          onOpenBatchModal={() => setIsBatchModalOpen(true)}
+          onOpenHistoryDrawer={() => setIsHistoryDrawerOpen(true)}
+          onOpenPersonaModal={() => setIsPersonaModalOpen(true)}
+          onOpenScheduledTasksModal={() => setIsScheduledTasksOpen(true)}
+          onOpenPluginsModal={() => setIsPluginsModalOpen(true)}
+          onOpenAstraVoice={() => setIsAstraVoiceOpen(true)}
         />
 
         <MobileLayoutSwitcher
@@ -2840,6 +2112,12 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
 
         {/* Scrollable Work area */}
         <div className="flex-grow relative overflow-y-auto px-4 md:px-6 py-6 md:py-8 space-y-6 md:space-y-8">
+          {/* Solaris AI Ecosystem Brand Banner */}
+          <SolarisBanner 
+            isCodeModeActive={isCodeModeActive} 
+            physicsModeActive={physicsModeActive}
+          />
+
           {physicsModeActive ? (
             <PhysicsSpace
               consensusTopic={consensusTopic}
@@ -2893,6 +2171,7 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
                               history={chatHistories[model.id]}
                               responseMode={responseMode}
                               onOpenChat={setIndividualChatModelId}
+                              theme={theme}
                             />
                           </div>
                         );
@@ -2914,6 +2193,7 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
                           history={chatHistories[model.id]}
                           responseMode={responseMode}
                           onOpenChat={setIndividualChatModelId}
+                          theme={theme}
                         />
                       );
                     })}
@@ -2935,6 +2215,7 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
                           history={chatHistories[model.id]}
                           responseMode={responseMode}
                           onOpenChat={setIndividualChatModelId}
+                          theme={theme}
                         />
                       );
                     })}
@@ -2956,6 +2237,7 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
                             history={chatHistories[model.id]}
                             responseMode={responseMode}
                             onOpenChat={setIndividualChatModelId}
+                            theme={theme}
                           />
                         );
                       })}
@@ -2978,6 +2260,7 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
                             history={chatHistories[model.id]}
                             responseMode={responseMode}
                             onOpenChat={setIndividualChatModelId}
+                            theme={theme}
                           />
                         );
                       })}
@@ -3024,6 +2307,121 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
       {/* Floating Toolbox Secondary Sidebar (Supports Slide-in effect) */}
       <AnimatePresence>
         {isSidebarOpen && (
+          <SidebarUtilityPanel
+            isSidebarOpen={isSidebarOpen}
+            setIsSidebarOpen={setIsSidebarOpen}
+            isMobile={isMobile}
+            isCodeModeActive={isCodeModeActive}
+            setIsCodeModeActive={setIsCodeModeActive}
+            physicsModeActive={physicsModeActive}
+            setPhysicsModeActive={setPhysicsModeActive}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            customWorkflows={customWorkflows}
+            activeWorkflowId={activeWorkflowId}
+            setActiveWorkflowId={setActiveWorkflowId}
+            oracleModeActive={oracleModeActive}
+            setOracleModeActive={setOracleModeActive}
+            forgeModeActive={forgeModeActive}
+            setForgeModeActive={setForgeModeActive}
+            codePromptInput={codePromptInput}
+            setCodePromptInput={setCodePromptInput}
+            compositeState={compositeState}
+            fleetLoading={fleetLoading}
+            fleetOutputs={fleetOutputs}
+            activeModels={activeModels}
+            claudeUnifiedResult={claudeUnifiedResult}
+            codeError={codeError}
+            handleCodeSynthesis={handleCodeSynthesis}
+            feedingLevel={feedingLevel}
+            setFeedingLevel={setFeedingLevel}
+            setPromptInput={setPromptInput}
+            imageSubTab={imageSubTab}
+            setImageSubTab={setImageSubTab}
+            imagePrompt={imagePrompt}
+            setImagePrompt={setImagePrompt}
+            imgStyle={imgStyle}
+            setImgStyle={setImgStyle}
+            imgRatio={imgRatio}
+            setImgRatio={setImgRatio}
+            imgRunning={imgRunning}
+            generatedImg={generatedImg}
+            setGeneratedImg={setGeneratedImg}
+            imgElementLoading={imgElementLoading}
+            setImgElementLoading={setImgElementLoading}
+            imgError={imgError}
+            imgHistory={imgHistory}
+            setImgHistory={setImgHistory}
+            usePromptToJson={usePromptToJson}
+            setUsePromptToJson={setUsePromptToJson}
+            structuredPromptData={structuredPromptData}
+            setStructuredPromptData={setStructuredPromptData}
+            isParsingToJson={isParsingToJson}
+            parsingToJsonError={parsingToJsonError}
+            handleParsePromptToJson={handleParsePromptToJson}
+            handleGenerateImage={handleGenerateImage}
+            scanMode={scanMode}
+            setScanMode={setScanMode}
+            scanAttachment={scanAttachment}
+            setScanAttachment={setScanAttachment}
+            handleAttachmentUpload={handleAttachmentUpload}
+            handleScanImage={handleScanImage}
+            scanRunning={scanRunning}
+            scanResult={scanResult}
+            scanError={scanError}
+            handleUploadDocumentText={handleUploadDocumentText}
+            summaryRunning={summaryRunning}
+            summaryOutput={summaryOutput}
+            docFileName={docFileName}
+            audioTopicInput={audioTopicInput}
+            setAudioTopicInput={setAudioTopicInput}
+            audioRunning={audioRunning}
+            transcribedText={transcribedText}
+            handleTranscribeAudioMessage={handleTranscribeAudioMessage}
+            telemetryFps={telemetryFps}
+            telemetryVram={telemetryVram}
+            telemetryPath={telemetryPath}
+            vfxColorPreset={vfxColorPreset}
+            setVfxColorPreset={setVfxColorPreset}
+            vfxShaderMode={vfxShaderMode as any}
+            setVfxShaderMode={setVfxShaderMode as any}
+            vfxFpsCap={vfxFpsCap}
+            setVfxFpsCap={setVfxFpsCap}
+            vfxTrailWidth={vfxTrailWidth}
+            setVfxTrailWidth={setVfxTrailWidth}
+            vfxTrailLength={vfxTrailLength}
+            setVfxTrailLength={setVfxTrailLength}
+            vfxParticleCount={vfxParticleCount}
+            setVfxParticleCount={setVfxParticleCount}
+            vfxPhysicsFriction={vfxPhysicsFriction}
+            setVfxPhysicsFriction={setVfxPhysicsFriction}
+            vfxLatticeDist={vfxLatticeDist}
+            setVfxLatticeDist={setVfxLatticeDist}
+            vfxBloomGlow={vfxBloomGlow}
+            setVfxBloomGlow={setVfxBloomGlow}
+            vfxAberration={vfxAberration}
+            setVfxAberration={setVfxAberration}
+            vfxSoundEnabled={vfxSoundEnabled}
+            setVfxSoundEnabled={setVfxSoundEnabled}
+            syncStatus={syncStatus}
+            userPasscode={userPasscode}
+            syncAndSwitchIdentity={syncAndSwitchIdentity}
+            handleCreateNewSession={handleCreateNewSession}
+            sessions={sessions}
+            currentSessionId={currentSessionId}
+            handleSelectSession={handleSelectSession}
+            handleRenameSession={handleRenameSession}
+            handleDeleteSession={handleDeleteSession}
+            getCartographyTopology={getCartographyTopology}
+            selectedCartNode={selectedCartNode}
+            setSelectedCartNode={setSelectedCartNode}
+            serverStatus={serverStatus}
+            theme={theme}
+            setTheme={setTheme}
+          />
+        )}
+      </AnimatePresence>
+      {false && (
           <motion.div
             initial={{ x: isMobile ? "100%" : 0, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -3034,9 +2432,11 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
                 ? "fixed top-0 bottom-0 right-0 h-full z-50 w-[310px] sm:w-[330px] shadow-2xl border-l" 
                 : "shrink-0 border-l w-[330px]"
             } ${
-              isCodeModeActive 
-                ? "bg-[#090616]/95 border-purple-950/40 shadow-[0_0_30px_rgba(168,85,247,0.06)]" 
-                : "bg-[#090d16]/95 border-gray-800/60"
+              theme === "light"
+                ? "bg-white border-slate-200 text-slate-800 shadow-[0_0_30px_rgba(0,0,0,0.03)]"
+                : isCodeModeActive 
+                  ? "bg-[#090616]/95 border-purple-950/40 shadow-[0_0_30px_rgba(168,85,247,0.06)]" 
+                  : "bg-[#090d16]/95 border-gray-800/60"
             } flex flex-col justify-between transition-all duration-700`}
           >
             {/* Sidebar Content Container */}
@@ -3062,36 +2462,39 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
               </div>
 
               {/* Utility Subtabs Nav */}
-              <div className="grid grid-cols-3 sm:grid-cols-9 gap-1 p-1 bg-slate-950 rounded-lg border border-gray-850 select-none">
-                {(["workflows", "modes", "code", "image", "document", "audio", "vfx", "history", "cartography"] as const).map(tabKey => (
-                  <button
-                    key={tabKey}
-                    onClick={() => setActiveTab(tabKey)}
-                    title={
-                      tabKey === "vfx" ? "Simulation Parameter overrides" :
-                      tabKey === "history" ? "Session Log database" :
-                      tabKey === "cartography" ? "Debate Topology diagram" :
-                      tabKey === "modes" ? "Consensus System active modes" :
-                      tabKey === "code" ? (isCodeModeActive ? "Code Fleet status" : "Consensus Logic status") : tabKey
-                    }
-                    className={`py-1.5 rounded text-[8px] font-mono tracking-tighter uppercase transition-all cursor-pointer ${
-                      activeTab === tabKey 
-                        ? tabKey === "code" || tabKey === "vfx"
-                          ? isCodeModeActive
-                            ? "bg-purple-500/15 border border-purple-500/30 text-purple-300 font-extrabold"
-                            : "bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-extrabold"
-                          : tabKey === "modes"
-                          ? "bg-yellow-500/15 border border-yellow-500/35 text-yellow-300 font-extrabold shadow-[0_0_8px_rgba(234,179,8,0.1)]"
-                          : tabKey === "history" || tabKey === "cartography"
-                          ? "bg-purple-500/15 border border-purple-500/30 text-purple-300 font-extrabold"
-                          : "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-extrabold" 
-                        : "text-gray-500 hover:text-white"
-                    }`}
-                  >
-                    {tabKey === "workflows" ? "preset" : tabKey === "modes" ? "mode" : tabKey === "code" ? "logic" : tabKey === "history" ? "logs" : tabKey === "cartography" ? "map" : tabKey === "document" ? "docs" : tabKey === "vfx" ? "sim" : tabKey.slice(0, 4)}
-                  </button>
-                ))}
-              </div>
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-1 p-1 bg-slate-950 rounded-lg border border-gray-850 select-none">
+                {(["workflows", "modes", "code", "image", "document", "audio", "vfx", "history", "cartography", "ops"] as const).map(tabKey => (
+                   <button
+                     key={tabKey}
+                     onClick={() => setActiveTab(tabKey)}
+                     title={
+                       tabKey === "vfx" ? "Simulation Parameter overrides" :
+                       tabKey === "history" ? "Session Log database" :
+                       tabKey === "cartography" ? "Debate Topology diagram" :
+                       tabKey === "modes" ? "Consensus System active modes" :
+                       tabKey === "ops" ? "Core Systems & Operations Dashboard" :
+                       tabKey === "code" ? (isCodeModeActive ? "Code Fleet status" : "Consensus Logic status") : tabKey
+                     }
+                     className={`py-1.5 rounded text-[8px] font-mono tracking-tighter uppercase transition-all cursor-pointer ${
+                       activeTab === tabKey 
+                         ? tabKey === "code" || tabKey === "vfx"
+                           ? isCodeModeActive
+                             ? "bg-purple-500/15 border border-purple-500/30 text-purple-300 font-extrabold"
+                             : "bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-extrabold"
+                           : tabKey === "modes"
+                           ? "bg-yellow-500/15 border border-yellow-500/35 text-yellow-300 font-extrabold shadow-[0_0_8px_rgba(234,179,8,0.1)]"
+                           : tabKey === "ops"
+                           ? "bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-extrabold"
+                           : tabKey === "history" || tabKey === "cartography"
+                           ? "bg-purple-500/15 border border-purple-500/30 text-purple-300 font-extrabold"
+                           : "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-extrabold" 
+                         : "text-gray-500 hover:text-white"
+                     }`}
+                   >
+                     {tabKey === "workflows" ? "preset" : tabKey === "modes" ? "mode" : tabKey === "code" ? "logic" : tabKey === "history" ? "logs" : tabKey === "cartography" ? "map" : tabKey === "document" ? "docs" : tabKey === "vfx" ? "sim" : tabKey === "ops" ? "ops" : tabKey.slice(0, 4)}
+                   </button>
+                 ))}
+               </div>
 
               {/* Panel views */}
               <div className="space-y-4">
@@ -4858,74 +4261,16 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
                   );
                 })()}
 
+                {activeTab === "ops" && (
+                  <OperationsDashboard theme={theme} setTheme={setTheme} />
+                )}
+
               </div>
 
             </div>
 
-            {/* Sidebar Footer badge / Config drawer */}
             <div className="border-t border-gray-850 bg-slate-950/40 p-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <button 
-                  onClick={() => setShowConfig(!showConfig)}
-                  className="flex items-center space-x-2 text-[11.5px] font-mono hover:text-white transition-colors cursor-pointer text-left focus:outline-none"
-                >
-                  <span className={`w-2.5 h-2.5 rounded-full ${
-                    serverStatus === "online" 
-                      ? "bg-emerald-500 animate-pulse" 
-                      : serverStatus === "checking" 
-                      ? "bg-amber-400 animate-pulse" 
-                      : "bg-rose-500"
-                  }`} />
-                  <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">
-                    Sync: {serverStatus === "online" ? "Online" : serverStatus === "checking" ? "Verifying..." : "Offline"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowConfig(!showConfig)}
-                  className="text-[9px] font-mono text-emerald-400 hover:text-emerald-300 uppercase tracking-widest border border-emerald-500/10 hover:border-emerald-500/35 bg-emerald-500/[0.02] px-1.5 py-0.5 rounded transition-all cursor-pointer"
-                >
-                  {showConfig ? "Collapse" : "Configure Connection"}
-                </button>
-              </div>
-
-              {showConfig && (
-                <div className="space-y-3 pt-1.5 border-t border-gray-900/60 transition-all text-left">
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center mb-1">
-                      <label className="text-[9.5px] uppercase tracking-wider text-amber-500 font-mono font-bold block">
-                        🔒 Target Origin [LOCKED]
-                      </label>
-                      <span className="text-[8px] font-mono text-cyan-300 bg-cyan-950/70 px-1.5 py-0.5 rounded border border-cyan-800/40">
-                        Failover: Active
-                      </span>
-                    </div>
-
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={backendUrl}
-                        disabled
-                        placeholder="https://..."
-                        className="flex-grow bg-slate-950/80 border border-gray-850/50 rounded-lg p-2 font-mono text-[10px] text-zinc-500 cursor-not-allowed select-none focus:outline-none"
-                      />
-                    </div>
-
-                    <div className="bg-zinc-950/60 border border-zinc-925 p-2.5 rounded-lg space-y-1.5 text-[9px] font-mono leading-normal text-zinc-400">
-                      <p>
-                        The backend target origin is locked to preserve connection integrity.
-                      </p>
-                      <p className="border-t border-zinc-900/80 pt-1.5 text-zinc-500">
-                        If the primary host experience latency or fails, requests stream automatically to the secondary fallback origin:
-                      </p>
-                      <span className="block p-1 bg-black text-cyan-400 select-all font-semibold rounded text-[8.5px] truncate">
-                        https://8cd48335.aiworkspace-f4d.pages.dev
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
+              <p role="status" className="text-xs text-gray-400">{chatConnectionLabel(serverStatus)}</p>
               <div className="flex items-center justify-between text-[10px] font-mono text-gray-650 pt-1">
                 <span className="flex items-center gap-1 text-gray-500">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500/55" />
@@ -4936,7 +4281,6 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
             </div>
           </motion.div>
         )}
-      </AnimatePresence>
 
       {/* EXCLUSIVE REDIRECTED INTERACTIVE AI CHATROOM DIALOG OVERLAY */}
       <AnimatePresence>
@@ -5324,6 +4668,83 @@ Optimize carefully for memory, safety, absolute completeness, and detailed comme
           </div>
         </div>
       )}
+
+      {/* Token Budget Guard Modal */}
+      <TokenBudgetModal
+        isOpen={isTokenBudgetOpen}
+        onClose={() => setIsTokenBudgetOpen(false)}
+        promptText={pendingPromptToSend || promptInput || "Sample query payload"}
+        estimatedTokens={estimateTokenBudget(pendingPromptToSend || promptInput).estimatedInputTokens}
+        estimatedCostUSD={estimateTokenBudget(pendingPromptToSend || promptInput).totalEstimatedCostUSD}
+        modelCount={selectedModelIds.length || 1}
+        onConfirm={() => {
+          setIsTokenBudgetOpen(false);
+          if (pendingPromptToSend) {
+            setPromptInput(pendingPromptToSend);
+            setPendingPromptToSend(null);
+          }
+        }}
+      />
+
+      {/* Batch Processing Queue Modal */}
+      <BatchProcessingModal
+        isOpen={isBatchModalOpen}
+        onClose={() => setIsBatchModalOpen(false)}
+        onRunBatchNow={(batchTasks) => {
+          console.log("Running batch tasks:", batchTasks);
+          setIsBatchModalOpen(false);
+        }}
+      />
+
+      {/* Version History Drawer */}
+      <VersionHistoryDrawer
+        isOpen={isHistoryDrawerOpen}
+        onClose={() => setIsHistoryDrawerOpen(false)}
+        onRestoreSnapshot={(snapshot) => {
+          console.log("Restoring snapshot:", snapshot);
+        }}
+      />
+
+      {/* Persona Manager Modal */}
+      <PersonaManagerModal
+        isOpen={isPersonaModalOpen}
+        onClose={() => setIsPersonaModalOpen(false)}
+        activePersona={activePersona}
+        onSelectPersona={(persona) => {
+          setActivePersona(persona);
+          setIsPersonaModalOpen(false);
+        }}
+      />
+
+      {/* Scheduled Tasks Modal */}
+      <ScheduledTasksModal
+        isOpen={isScheduledTasksOpen}
+        onClose={() => setIsScheduledTasksOpen(false)}
+        onTriggerTaskNow={(task) => {
+          setPromptInput(task.prompt);
+          setIsScheduledTasksOpen(false);
+        }}
+      />
+
+      {/* Plugins Ecosystem Modal */}
+      <PluginsManagerModal
+        isOpen={isPluginsModalOpen}
+        onClose={() => setIsPluginsModalOpen(false)}
+        onRunPluginAction={(plugin) => {
+          setPromptInput(`[${plugin.name}] Execute automated verification: ${plugin.actionLabel}`);
+          setIsPluginsModalOpen(false);
+        }}
+      />
+
+      {/* Astra Voice Assistant Overlay (Qwen3 & Nemotron-3 Omni) */}
+      <AstraVoiceOverlay
+        isOpen={isAstraVoiceOpen}
+        onClose={() => setIsAstraVoiceOpen(false)}
+        onDispatchToPrompt={(prompt) => {
+          setPromptInput(prompt);
+          setIsAstraVoiceOpen(false);
+        }}
+      />
 
       {/* Watermark in Bottom Right corner */}
       <div className="fixed bottom-2 right-2 z-50 pointer-events-none select-none font-mono text-[9px] uppercase tracking-wider text-white/20 bg-black/35 px-2 py-1 rounded backdrop-blur-[1px] border border-white/5 whitespace-nowrap">

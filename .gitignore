@@ -1,0 +1,11 @@
+node_modules/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+dist/
+server-build/
+solaris_db.json
+sessions_store.json

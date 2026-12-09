@@ -1,3 +1,5 @@
+import {useContext} from "react";
+import {MonochromeContext} from "./InkCanvas";
 import { useEffect, useRef } from "react";
 
 interface Star {
@@ -223,7 +225,7 @@ class CosmicSynth {
   }
 }
 
-export default function CelestialCanvas({
+function GalaxyCanvas({
   isProMode = true,
   isPhysicsMode = false,
   fpsCap = 120,
@@ -550,7 +552,8 @@ export default function CelestialCanvas({
     }
 
     // Delta-timed game-loop frame throttling variables
-    let lastRenderTime = performance.now();
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let lastRenderTime = -1000;
 
     // Render loop
     const render = () => {
@@ -558,7 +561,8 @@ export default function CelestialCanvas({
 
       const currentTime = performance.now();
       const elapsed = currentTime - lastRenderTime;
-      const targetInterval = 1000 / fpsCap;
+      if (document.hidden) return;
+      const targetInterval = 1000 / (reducedMotion.matches ? 1 : fpsCap);
 
       if (elapsed < targetInterval) {
         return; // skip this render to throttle FPS cap correctly
@@ -788,157 +792,6 @@ export default function CelestialCanvas({
         ctx.beginPath();
         ctx.arc(sw.x, sw.y, Math.max(0, sw.radius - 8), 0, Math.PI * 2);
         ctx.stroke();
-      }
-
-      // Helper function to draw trails with an offset for Chromatic Aberration Simulation split passes
-      const drawCursorTrail = (offsetX: number, offsetY: number, colorShift: "none" | "red" | "blue" | "green") => {
-        const trail = trailHistoryRef.current;
-        if (trail.length <= 1) return;
-
-        ctx.beginPath();
-        ctx.moveTo(trail[0].x + offsetX, trail[0].y + offsetY);
-        for (let i = 1; i < trail.length; i++) {
-          ctx.lineTo(trail[i].x + offsetX, trail[i].y + offsetY);
-        }
-
-        let strokeColorStyle = "";
-        const maxThickness = Math.max(1, Math.min(trailWidth, 30));
-
-        if (colorShift === "red") {
-          strokeColorStyle = isProMode ? "rgba(225, 29, 72, " : "rgba(239, 68, 68, ";
-        } else if (colorShift === "blue") {
-          strokeColorStyle = isProMode ? "rgba(6, 182, 212, " : "rgba(59, 130, 246, ";
-        } else if (colorShift === "green") {
-          strokeColorStyle = "rgba(16, 185, 129, ";
-        } else {
-          strokeColorStyle = isProMode ? "rgba(168, 85, 247, " : "rgba(16, 185, 129, ";
-        }
-
-        ctx.strokeStyle = strokeColorStyle + "0.32)";
-        ctx.lineWidth = maxThickness;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.stroke();
-      };
-
-      // 2. Cursor Trail ribbon pass (with dual chromatic color splits on demand)
-      if (aberration > 0 && mouse.active) {
-        // Red chromatic offset split channel
-        ctx.globalCompositeOperation = "screen";
-        drawCursorTrail(-aberration, -aberration, "red");
-        // Cyan / Blue offset split channel
-        drawCursorTrail(aberration, aberration, "blue");
-        ctx.globalCompositeOperation = "source-over";
-      }
-
-      // Draw counter oscillating double-helix wave ribbon (Outstanding PRO Animation Upgrade)
-      const trail = trailHistoryRef.current;
-      if (trail.length > 1) {
-        if (isProMode) {
-          // Double-coiling quantum oscilloscope wave line 1
-          ctx.beginPath();
-          for (let i = 0; i < trail.length; i++) {
-            const pt = trail[i];
-            const ratio = i / trail.length;
-            let ox = 0;
-            let oy = 0;
-            if (i > 0) {
-              const prev = trail[i - 1];
-              const dx = pt.x - prev.x;
-              const dy = pt.y - prev.y;
-              const len = Math.hypot(dx, dy);
-              if (len > 0) {
-                const nx = -dy / len;
-                const ny = dx / len;
-                const travelWave = Math.sin(i * 0.45 - (performance.now() * 0.015)) * 6 * ratio;
-                ox = nx * travelWave;
-                oy = ny * travelWave;
-              }
-            }
-            if (i === 0) {
-              ctx.moveTo(pt.x + ox, pt.y + oy);
-            } else {
-              ctx.lineTo(pt.x + ox, pt.y + oy);
-            }
-          }
-          ctx.strokeStyle = `rgba(168, 85, 247, 0.40)`;
-          ctx.lineWidth = trailWidth;
-          ctx.lineCap = "round";
-          ctx.stroke();
-
-          // Counter-oscillating coil line 2
-          ctx.beginPath();
-          for (let i = 0; i < trail.length; i++) {
-            const pt = trail[i];
-            const ratio = i / trail.length;
-            let ox = 0;
-            let oy = 0;
-            if (i > 0) {
-              const prev = trail[i - 1];
-              const dx = pt.x - prev.x;
-              const dy = pt.y - prev.y;
-              const len = Math.hypot(dx, dy);
-              if (len > 0) {
-                const nx = -dy / len;
-                const ny = dx / len;
-                const travelWave = Math.sin(i * 0.45 + (performance.now() * 0.02) + Math.PI) * 6 * ratio;
-                ox = nx * travelWave;
-                oy = ny * travelWave;
-              }
-            }
-            if (i === 0) {
-              ctx.moveTo(pt.x + ox, pt.y + oy);
-            } else {
-              ctx.lineTo(pt.x + ox, pt.y + oy);
-            }
-          }
-          ctx.strokeStyle = `rgba(217, 70, 239, 0.70)`;
-          ctx.lineWidth = trailWidth * 0.45;
-          ctx.stroke();
-
-          // Clean electrical spine line
-          ctx.beginPath();
-          ctx.moveTo(trail[0].x, trail[0].y);
-          for (let i = 1; i < trail.length; i++) {
-            ctx.lineTo(trail[i].x, trail[i].y);
-          }
-          ctx.strokeStyle = `rgba(255, 255, 255, 0.65)`;
-          ctx.lineWidth = 1.0;
-          ctx.stroke();
-
-        } else {
-          // Standard linear trail layer
-          for (let i = 1; i < trail.length; i++) {
-            const pt1 = trail[i - 1];
-            const pt2 = trail[i];
-            const ratio = i / trail.length;
-            
-            // Outer dust halo
-            ctx.beginPath();
-            ctx.moveTo(pt1.x, pt1.y);
-            ctx.lineTo(pt2.x, pt2.y);
-            ctx.strokeStyle = `rgba(16, 185, 129, ${ratio * 0.40})`;
-            ctx.lineWidth = ratio * trailWidth;
-            ctx.lineCap = "round";
-            ctx.stroke();
-
-            // Core neon thread glow
-            ctx.beginPath();
-            ctx.moveTo(pt1.x, pt1.y);
-            ctx.lineTo(pt2.x, pt2.y);
-            ctx.strokeStyle = `rgba(6, 182, 212, ${ratio * 0.65})`;
-            ctx.lineWidth = ratio * (trailWidth * 0.5);
-            ctx.stroke();
-
-            // Electric center spine line
-            ctx.beginPath();
-            ctx.moveTo(pt1.x, pt1.y);
-            ctx.lineTo(pt2.x, pt2.y);
-            ctx.strokeStyle = `rgba(255, 255, 255, ${ratio * 0.90})`;
-            ctx.lineWidth = ratio * 1.0;
-            ctx.stroke();
-          }
-        }
       }
 
       // 3. Render Stars with custom physical patterns & gravitational fields
@@ -1190,4 +1043,8 @@ export default function CelestialCanvas({
       style={{ mixBlendMode: "screen" }}
     />
   );
+}
+
+export default function CelestialCanvas(props: CelestialCanvasProps) {
+  return useContext(MonochromeContext) ? null : <GalaxyCanvas {...props} />;
 }

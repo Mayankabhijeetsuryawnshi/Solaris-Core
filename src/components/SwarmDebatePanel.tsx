@@ -35,10 +35,10 @@ export const SwarmDebatePanel: React.FC<SwarmDebatePanelProps> = ({
   if (!isMasterCodeModeActive) return null;
 
   return (
-    <div className={`mb-8 p-5 md:p-8 rounded-2xl border-2 relative overflow-hidden backdrop-blur-xl transition-all duration-700 ${
+    <div className={`mb-8 p-5 md:p-8 rounded-xl border relative overflow-hidden backdrop-blur-xl transition-all duration-300 ${
       isCodeModeActive
-        ? "bg-gradient-to-b from-[#180d04] via-[#0f0701] to-[#040200] border-amber-500/30 shadow-[0_0_40px_rgba(245,158,11,0.15)]"
-        : "bg-gradient-to-b from-[#02140a] via-[#010804] to-[#000402] border-emerald-500/30 shadow-[0_0_40px_rgba(16,185,129,0.15)]"
+        ? "bg-gradient-to-b from-[#180d04] via-[#0f0701] to-[#040200] border-amber-500/25"
+        : "bg-gradient-to-b from-[#02140a] via-[#010804] to-[#000402] border-emerald-500/25"
     }`}>
       {/* Glowing decorative laser grid styling */}
       <div className={`absolute inset-0 bg-[linear-gradient(rgba(16,185,129,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(16,185,129,0.05)_1px,transparent_1px)] bg-[size:28px_28px] pointer-events-none opacity-35 ${
@@ -87,12 +87,12 @@ export const SwarmDebatePanel: React.FC<SwarmDebatePanelProps> = ({
           <button
             onClick={handleRunSwarmConsensus}
             disabled={consensusStatus === "conversing" || consensusStatus === "fusing"}
-            className={`w-full py-3 rounded-xl text-xs font-bold font-mono uppercase tracking-wider transition-all duration-300 flex items-center justify-center space-x-2 border cursor-pointer ${
+            className={`w-full py-3 rounded-xl text-xs font-bold font-mono uppercase tracking-wider transition-colors duration-200 flex items-center justify-center space-x-2 border cursor-pointer ${
               consensusStatus === "conversing" || consensusStatus === "fusing"
                 ? "bg-neutral-900 border-neutral-850 text-neutral-600 cursor-not-allowed"
                 : isCodeModeActive
-                  ? "bg-amber-500 hover:bg-amber-400 text-black border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.45)]"
-                  : "bg-emerald-500 hover:bg-emerald-400 text-black border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.25)] hover:shadow-[0_0_30px_rgba(16,185,129,0.45)]"
+                  ? "bg-amber-500 hover:bg-amber-400 text-black border-amber-400"
+                  : "bg-emerald-500 hover:bg-emerald-400 text-black border-emerald-400"
             }`}
           >
             {consensusStatus === "conversing" ? (

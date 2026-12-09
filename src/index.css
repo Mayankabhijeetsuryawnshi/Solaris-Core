@@ -9,29 +9,48 @@
 
 /* Custom premium scrollbar styling */
 .scrollbar-thin::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.1);
+  background: rgba(0, 0, 0, 0.15);
   border-radius: 4px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   border-radius: 4px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(16, 185, 129, 0.3);
 }
 
-/* Glassmorphic elements and neon glows */
+/* Glassmorphic elements with subtle 1px border and restrained elevation */
 .glass-panel {
-  background: rgba(9, 13, 22, 0.8);
+  background: rgba(9, 13, 20, 0.85);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-panel-subtle {
+  background: rgba(15, 21, 32, 0.6);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Restrained glow utilities - 50-60% reduced intensity */
+.glow-emerald-subtle {
+  box-shadow: 0 0 12px -2px rgba(16, 185, 129, 0.15);
+}
+
+.glow-cyan-subtle {
+  box-shadow: 0 0 12px -2px rgba(6, 182, 212, 0.15);
+}
+
+.glow-active {
+  box-shadow: 0 0 16px -2px rgba(16, 185, 129, 0.22);
 }
 
 html {
@@ -42,23 +61,36 @@ html {
 body {
   margin: 0;
   padding: 0;
-  /* Eliminate the gray/blue tap highlight box on mobile webviews */
+  background-color: #080c14;
+  color: #e2e8f0;
   -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Scroll adjustments to look and feel buttery smooth inside an APK */
+/* Universal transition standard (180-220ms) */
+*, ::before, ::after {
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Standardized focus states for professional accessibility */
+:focus-visible {
+  outline: 1px solid rgba(16, 185, 129, 0.6);
+  outline-offset: 2px;
+}
+
+/* Scroll adjustments */
 .scrollbar-thin {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
 
-/* Prevent accidental text selection on purely interactive elements */
+/* Prevent accidental text selection on interactive elements */
 button, select, label, .no-select {
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* Custom premium scrollbar hiding utility */
+/* Custom scrollbar hiding utility */
 .no-scrollbar::-webkit-scrollbar {
   display: none !important;
 }
@@ -66,3 +98,4 @@ button, select, label, .no-select {
   -ms-overflow-style: none !important;
   scrollbar-width: none !important;
 }
+
