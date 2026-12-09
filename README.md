@@ -1,30 +1,17 @@
-# Solaris Core
-
-Solaris is a workspace for comparing AI model responses side by side. Use Galaxy for a colorful interface or Monochrome for a neutral workspace with a light or dark theme. The visual switch keeps your current conversation in view.
-
-[Open Solaris](https://solaris-core.pages.dev/) · [Version history](CHANGELOG.md)
-
-| Galaxy on desktop | Monochrome utility drawer |
-| --- | --- |
-| ![Galaxy workspace on desktop](docs/demo/galaxy.png) | ![Monochrome utility drawer](docs/demo/monochrome-drawer.png) |
-
-## What you can do in Solaris
+# Solaris Core
 
-Open the workspace, choose one or more chatbots under **Query Targets**, then send a prompt. Replies stream into separate cards.
+Solaris is a web app for comparing AI answers to the same prompt.
 
-| Feature | What it does |
-| --- | --- |
-| Multi-model chat | Compare replies in a grid or side-by-side lanes. Open an individual chat for follow-up questions. |
-| Response controls | Follow reply progress, copy a response, or retry an individual chatbot. |
-| Consensus | Compare model answers, run a debate, and synthesize the results. |
-| Code | Compare programming approaches and combine drafts using the Logic Orchestrator. |
-| Simulation | Explore interactive physics visuals and adjust their settings. |
-| Sessions and logs | Review past replies and organize sessions. Cross-device sync needs a compatible backend. |
+[Live demo](https://solaris-core.pages.dev/) · [Changelog](CHANGELOG.md)
 
-### Appearance and navigation
+- Choose models under **Query Targets**, then send a text prompt. Replies stream into separate cards so you can compare them, copy an answer, or retry a card.
+- Switch between Galaxy and Monochrome without losing your current conversation. Monochrome has its own dark mode.
+- Explore the simulation view and use the utility drawer for presets and settings.
 
-Galaxy and Monochrome share the same conversation. Monochrome has its own light and dark setting. Mode accents change the cursor trail, the selected card border, and the workspace gradient. The black utility panel opens as a drawer on smaller screens. The workspace also has a command palette, presets, and a chat status indicator.
+The public demo serves text chat through a Cloudflare Pages Function. Some tools shown in the interface, such as image processing, document summaries, and session sync, require a separately configured backend.
 
-### Hosted chat and extra tools
+![Solaris workspace with the utility panel open](docs/demo/galaxy.png)
 
-Public chat works without signing in. Prompt enhancement, image generation and analysis, OCR, document summaries, simulated audio transcription, model mapping, benchmarks, analytics, and session storage are included in the project. Some of these tools require a local server or configured providers. The response checker flags possible issues for review.
+## Run locally
+
+Use Node.js 24. Run `npm ci --ignore-scripts` and `npm run dev`, then open `http://127.0.0.1:3000`. Keep provider keys in an ignored environment file. Run `npm test` for unit tests or `npm run build` to build the app.
